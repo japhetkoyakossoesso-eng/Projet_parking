@@ -6,6 +6,9 @@ from datetime import datetime
 
 from modele.exceptions import PlaceOccupeeError, PlaceIncompatibleError, VoitureDejaGareeError
 
+# Valeur de lieuStationnement d'une voiture garée dans le parking partenaire
+PARTENAIRE = "PARTENAIRE"
+
 
 class Parking:
     """
@@ -42,6 +45,7 @@ class Parking:
         self.__places = {}                            # idPlace -> Place
         self.mesAbonnements = []
         self.mesVoituriers = []
+        self.monPartenaire = ParkingPartenaire()  # pour le pack garantie
         self._initialise = True
 
     @classmethod
@@ -53,6 +57,11 @@ class Parking:
         reparte d'un parking neuf.
         """
         cls._instance = None
+
+    @property
+    def nbPlacesParNiveau(self):
+        """:return: le nombre de places prévues par niveau (int)"""
+        return self.__nbPlacesParNiveau
 
     def niveaux(self):
         """
@@ -185,17 +194,42 @@ class Parking:
 
         return None
 
-    # Statistiques (Partie 3) : tout est calculé à partir de historiquePassages()
+    # Statistiques
+
+    def visites(self):
+        """
+        Regroupe les placements en visites de clients.
+
+        Une maintenance ou un entretien sort la voiture puis la regare : cela crée
+        un nouveau placement (marqué parService) qui continue la même visite. Une
+        visite commence donc à un placement normal et se termine à la fin du
+        dernier placement parService qui le suit.
+
+        :return: une liste de tuples (voiture, debut, fin), triée par début ;
+            fin vaut None si la visite est en cours
+        """
+        parVoiture = {}
+        for p in self.historiquePassages():
+            parVoiture.setdefault(id(p.voiture), []).append(p)
+        visites = []
+        for placements in parVoiture.values():
+            placements.sort(key=lambda p: p.dateDebut)
+            for p in placements:
+                if p.parService and visites and visites[-1][0] is p.voiture:
+                    visites[-1] = (p.voiture, visites[-1][1], p.dateFin)
+                else:
+                    visites.append((p.voiture, p.dateDebut, p.dateFin))
+        return sorted(visites, key=lambda v: v[1])
 
     def nbPassages(self, debut=None, fin=None):
         """
-        Compte les passages (placements) commencés entre debut et fin, bornes incluses.
+        Compte les passages (visites) commencés entre debut et fin, bornes incluses.
 
         :param debut: date ou datetime de début, None pour ne pas limiter
         :param fin: date ou datetime de fin, None pour ne pas limiter
         :return: le nombre de passages (int)
         """
-        return len([p for p in self.historiquePassages() if _dansPeriode(p.dateDebut, debut, fin)])
+        return len([v for v in self.visites() if _dansPeriode(v[1], debut, fin)])
 
     def passagesParJour(self):
         """
@@ -204,19 +238,18 @@ class Parking:
         :return: un dictionnaire {date: nombre de passages}, trié par date
         """
         parJour = {}
-        for p in sorted(self.historiquePassages(), key=lambda p: p.dateDebut):
-            jour = p.dateDebut.date()
-            parJour[jour] = parJour.get(jour, 0) + 1
+        for _, debut, _ in self.visites():
+            parJour[debut.date()] = parJour.get(debut.date(), 0) + 1
         return parJour
 
     def dureeMoyenneStationnement(self):
         """
-        Durée moyenne des passages terminés. Les placements en cours sont ignorés.
+        Durée moyenne des passages terminés. Les passages en cours sont ignorés.
 
         :return: la durée moyenne en minutes (float), ou None s'il n'y a aucun passage terminé
         """
-        durees = [(p.dateFin - p.dateDebut).total_seconds() / 60
-                  for p in self.historiquePassages() if not p.estEnCours]
+        durees = [(fin - debut).total_seconds() / 60
+                  for _, debut, fin in self.visites() if fin is not None]
         if not durees:
             return None
         return sum(durees) / len(durees)
@@ -234,13 +267,30 @@ class Parking:
 
     def historiqueVoiture(self, immat):
         """
-        Les passages d'une voiture, du plus ancien au plus récent.
+        Les placements d'une voiture, du plus ancien au plus récent
+        (y compris ceux créés par une maintenance ou un entretien).
 
         :param immat: immatriculation de la voiture (str)
         :return: une liste de Placement, vide si la voiture n'est jamais venue
         """
         passages = [p for p in self.historiquePassages() if p.voiture.immatriculation == immat]
         return sorted(passages, key=lambda p: p.dateDebut)
+
+    def passagesParVoiture(self):
+        """
+        Trace de passage de chaque voiture : nombre de passages à DreamPark
+        et au parking partenaire (pack garantie).
+
+        :return: une liste de (immatriculation, nbDreamPark, nbPartenaire),
+            de la voiture la plus venue à la moins venue
+        """
+        compte = {}
+        for voiture, _, _ in self.visites():
+            compte.setdefault(voiture.immatriculation, [0, 0])[0] += 1
+        for s in self.monPartenaire.mesStationnements:
+            compte.setdefault(s.voiture.immatriculation, [0, 0])[1] += 1
+        lignes = [(immat, n[0], n[1]) for immat, n in compte.items()]
+        return sorted(lignes, key=lambda l: (-(l[1] + l[2]), l[0]))
 
     def clientsReguliers(self, clients, seuil):
         """
@@ -270,6 +320,21 @@ class Parking:
                     activite[nom] += 1
         return activite
 
+    def servicesEffectues(self, clients):
+        """
+        Compte les services déjà réalisés, par type de service.
+
+        :param clients: les clients à examiner (list de Client)
+        :return: {"Maintenance": n, "Entretien": n, "Livraison": n}
+        """
+        effectues = {"Maintenance": 0, "Entretien": 0, "Livraison": 0}
+        for c in clients:
+            for service in c.mesServices:
+                nom = type(service).__name__
+                if nom in effectues and service.estEffectue:
+                    effectues[nom] += 1
+        return effectues
+
 
 def _dansPeriode(moment, debut, fin):
     """
@@ -290,6 +355,79 @@ def _dansPeriode(moment, debut, fin):
         elif jour > fin:
             return False
     return True
+
+
+class ParkingPartenaire:
+    """
+    Le parking partenaire du centre-ville, utilisé pour le pack garantie.
+
+    On le simule comme un parking sans limite de places : il accepte toujours
+    la voiture. Il garde une trace de chaque passage (voiture, entrée, sortie).
+    """
+
+    def __init__(self, nom="Parking partenaire du centre-ville"):
+        """:param nom: nom du parking partenaire (str)"""
+        self.nom = nom
+        self.mesStationnements = []  # tous les passages, terminés ou en cours
+
+    @property
+    def estPlein(self):
+        """Toujours faux : le parking partenaire n'a pas de limite de places."""
+        return False
+
+    @property
+    def voituresGarees(self):
+        """:return: les voitures garées en ce moment (list de Voiture)"""
+        return [s.voiture for s in self.mesStationnements if s.estEnCours]
+
+    @property
+    def nbVoitures(self):
+        """:return: le nombre de voitures garées en ce moment (int)"""
+        return len(self.voituresGarees)
+
+    def accueillir(self, v):
+        """
+        Gare la voiture v dans le parking partenaire. Il y a toujours de la place.
+
+        :param v: la voiture (Voiture)
+        :return: le passage créé (StationnementPartenaire)
+        :raises VoitureDejaGareeError: si la voiture est déjà garée (ici ou dans DreamPark)
+        """
+        if v.estDansParking or v.lieuStationnement is not None:
+            raise VoitureDejaGareeError(f"La voiture {v.immatriculation} est déjà garée")
+        stationnement = StationnementPartenaire(v)
+        self.mesStationnements.append(stationnement)
+        v.lieuStationnement = PARTENAIRE
+        return stationnement
+
+    def rendre(self, v):
+        """
+        Rend la voiture v à son propriétaire : le passage est terminé.
+
+        :param v: la voiture (Voiture)
+        :return: True si la voiture était garée ici, False sinon
+        """
+        for s in self.mesStationnements:
+            if s.voiture is v and s.estEnCours:
+                s.dateFin = datetime.now()
+                v.lieuStationnement = None
+                return True
+        return False
+
+
+class StationnementPartenaire:
+    """Un passage d'une voiture dans le parking partenaire."""
+
+    def __init__(self, voiture):
+        """:param voiture: la voiture garée (Voiture)"""
+        self.voiture = voiture
+        self.dateDebut = datetime.now()
+        self.dateFin = None
+
+    @property
+    def estEnCours(self):
+        """Vrai tant que la voiture n'est pas ressortie."""
+        return self.dateFin is None
 
 
 class Place:
@@ -375,12 +513,14 @@ class Placement:
     Les placements terminés sont conservés et servent de trace pour les statistiques.
     """
 
-    def __init__(self, voiture, place):
+    def __init__(self, voiture, place, parService=False):
         """
         Crée un placement en cours, daté de maintenant, et gare la voiture.
 
         :param voiture: la voiture garée (Voiture)
         :param place: la place occupée (Place)
+        :param parService: vrai si la voiture est regarée après une maintenance
+            ou un entretien (ce n'est pas une nouvelle visite du client)
         :raises VoitureDejaGareeError: si la voiture est déjà dans le parking
         :raises PlaceOccupeeError: si la place est déjà occupée
         :raises PlaceIncompatibleError: si la voiture est trop grande pour la place
@@ -391,6 +531,7 @@ class Placement:
         self.place = place
         self.dateDebut = datetime.now()
         self.dateFin = None
+        self.parService = parService
         place.addPlacementP(self)    # vérifie la place en premier
         voiture.addPlacementV(self)  # puis la voiture entre dans le parking
 

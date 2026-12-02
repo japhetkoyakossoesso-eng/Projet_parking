@@ -1,1 +1,1 @@
-"""Vue (patron MVC) : affichage console du parking."""
+"""Vue (patron MVC) : menu console, interface graphique Tkinter et éditions des statistiques."""

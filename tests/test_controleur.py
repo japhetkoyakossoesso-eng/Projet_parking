@@ -3,6 +3,8 @@ Tests d'intégration du contrôleur : le use case « Se garer » de bout en bout
 sans passer par le clavier.
 """
 
+import os
+import tempfile
 import unittest
 from datetime import date
 
@@ -47,9 +49,19 @@ class TestControleurSeGarer(unittest.TestCase):
             self.ctrl.seGarer(self.ctrl.nouveauClient(f"G{i}", "x", f"GG-{i}", 2.40, 5.90), 1)
         client = self.ctrl.nouveauClient("Sam", "Albi", "SS-111-SS", 2.40, 5.90)
         self.ctrl.sAbonner(client, self.ctrl.abonnements[1])
-        reussi, _ = self.ctrl.seGarer(client, 1)
+        reussi, message = self.ctrl.seGarer(client, 1)
         self.assertTrue(reussi)
         self.assertEqual(self.ctrl.lieu(client), "parking partenaire")
+        self.assertIn("SS-111-SS est envoyée au parking partenaire", message)
+
+    def test_message_parking_plein_partenaire(self):
+        """Les 10 places sont prises : le message dit que le parking est plein."""
+        for i in range(10):
+            self.ctrl.seGarer(self.ctrl.nouveauClient(f"G{i}", "x", f"GG-{i}", 1.50, 3.50), 1)
+        client = self.ctrl.nouveauClient("Sam", "Albi", "SS-111-SS", 1.50, 3.50)
+        self.ctrl.sAbonner(client, self.ctrl.abonnements[1])
+        _, message = self.ctrl.seGarer(client, 1)
+        self.assertTrue(message.startswith("Parking plein : la voiture SS-111-SS"))
 
     def test_raison_voiture_trop_haute(self):
         client = self.ctrl.nouveauClient("Faess", "x", "FF-111-FF", 3.00, 3.00)
@@ -125,6 +137,104 @@ class TestControleurSeGarer(unittest.TestCase):
         client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
         self.ctrl.seGarer(client, 1)
         self.assertTrue(self.ctrl.estDejaGare(client))
+
+    def test_partenaire_accepte_tous_les_super_abonnes(self):
+        """Pack garantie : DreamPark plein (10 places), les 15 voitures suivantes vont au partenaire."""
+        for i in range(25):
+            client = self.ctrl.nouveauClient(f"C{i}", "Toulouse", f"AA-{i:03d}-AA", 1.50, 3.50)
+            self.ctrl.sAbonner(client, self.ctrl.abonnements[1])
+            reussi, _ = self.ctrl.seGarer(client, 1)
+            self.assertTrue(reussi)
+        self.assertEqual(self.ctrl.parking.nbPlacesLibres, 0)
+        self.assertEqual(len(self.ctrl.voituresPartenaire()), 15)
+        reussi, _ = self.ctrl.sortir(self.ctrl.clients[-1], 2)
+        self.assertTrue(reussi)
+        self.assertEqual(len(self.ctrl.voituresPartenaire()), 14)
+
+    def test_se_desabonner(self):
+        """Un abonné qui se désabonne redevient non abonné."""
+        client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+        self.ctrl.sAbonner(client, self.ctrl.abonnements[0])
+        reussi, _ = self.ctrl.seDesabonner(client)
+        self.assertTrue(reussi)
+        self.assertEqual(self.ctrl.statut(client), "non abonné")
+
+    def test_se_desabonner_sans_abonnement(self):
+        client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+        reussi, _ = self.ctrl.seDesabonner(client)
+        self.assertFalse(reussi)
+
+    def test_plan_indique_la_voiture_garee(self):
+        """Le plan donne une entrée par place, avec l'immatriculation de la voiture garée."""
+        client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+        self.ctrl.seGarer(client, 1)
+        plan = self.ctrl.plan()
+        self.assertEqual(len(plan), 10)
+        occupees = [p for p in plan if not p["estLibre"]]
+        self.assertEqual(len(occupees), 1)
+        self.assertEqual(occupees[0]["immat"], "AB-123-CD")
+        self.assertEqual(occupees[0]["idPlace"], client.maVoiture.lieuStationnement)
+
+
+class TestControleurStatistiques(unittest.TestCase):
+    """Statistiques et éditions vues depuis le contrôleur."""
+
+    def setUp(self):
+        Parking._reinitialiser()
+        self.ctrl = ControleurParking()
+        self.dossier = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.dossier.cleanup()
+        Parking._reinitialiser()
+
+    def test_statistiques_cles(self):
+        """statistiques() contient toutes les clés utilisées par les éditions."""
+        cles = {"nbPassages", "passagesParJour", "dureeMoyenne", "tauxOccupation",
+                "clientsReguliers", "seuilRegulier", "activiteParService",
+                "servicesEffectues", "passagesPartenaire", "passagesParVoiture", "places"}
+        self.assertEqual(set(self.ctrl.statistiques()), cles)
+
+    def test_statistiques_apres_entree_et_sortie(self):
+        """Un client entre puis ressort : 1 passage terminé, parking vide."""
+        client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+        _, message = self.ctrl.seGarer(client, 1)
+        self.ctrl.sortir(client, 2, message.replace("Ticket : ", ""))
+        stats = self.ctrl.statistiques()
+        self.assertEqual(stats["nbPassages"], 1)
+        self.assertEqual(stats["tauxOccupation"], 0.0)
+        self.assertIsNotNone(stats["dureeMoyenne"])
+        self.assertEqual(stats["passagesParVoiture"], [("AB-123-CD", 1, 0)])
+
+    def test_statistiques_client_regulier(self):
+        """Un non abonné venu SEUIL_REGULIER fois est proposé à l'abonnement."""
+        client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+        for _ in range(self.ctrl.SEUIL_REGULIER):
+            _, message = self.ctrl.seGarer(client, 1)
+            self.ctrl.sortir(client, 1, message.replace("Ticket : ", ""))
+        self.assertEqual(self.ctrl.statistiques()["clientsReguliers"], ["Alice"])
+
+    def test_statistiques_conservees_apres_sauvegarde(self):
+        """Sauvegarder puis recharger ne change pas les statistiques."""
+        client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+        self.ctrl.seGarer(client, 1)
+        avant = self.ctrl.statistiques()
+        chemin = os.path.join(self.dossier.name, "parking.json")
+        self.ctrl.sauvegarder(chemin)
+        self.ctrl.charger(chemin)
+        self.assertEqual(self.ctrl.statistiques(), avant)
+
+    def test_editer_les_trois_formats(self):
+        """Chaque format crée son fichier."""
+        for format, nom in (("texte", "s.txt"), ("html", "s.html"), ("image", "s.svg")):
+            chemin = os.path.join(self.dossier.name, nom)
+            self.assertEqual(self.ctrl.editerStatistiques(format, chemin), chemin)
+            self.assertTrue(os.path.getsize(chemin) > 0)
+
+    def test_editer_format_inconnu(self):
+        """Un format inconnu lève ValueError."""
+        with self.assertRaises(ValueError):
+            self.ctrl.editerStatistiques("pdf", os.path.join(self.dossier.name, "s.pdf"))
 
 
 if __name__ == "__main__":

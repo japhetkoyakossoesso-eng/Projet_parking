@@ -22,7 +22,7 @@ Le projet n'utilise que la bibliothèque standard de Python, donc il n'y a aucun
 | `unittest` | Les tests unitaires (dossier `tests/`) |
 | `pydoc` | La génération de la documentation à partir des docstrings |
 | `datetime` | Les dates des placements, contrats et services |
-| `json` ou `sqlite3` | La persistance des données (choix fait lors de l'implémentation) |
+| `json` | La persistance : sauvegarde de l'état du parking dans un fichier |
 | `tkinter` | L'interface graphique (Partie 4) |
 
 ### Installer Python et Git
@@ -116,17 +116,39 @@ Pour le désactiver : `deactivate`. Le dossier `.venv/` ne doit pas être envoy�
 Depuis le dossier `Projet_parking` :
 
 ```bash
-python3 main.py
+python3 main.py            # interface graphique (Tkinter)
+python3 main.py --console  # menu console
 ```
 
-Le menu console (Partie 1) permet de :
-1. créer un client et sa voiture ;
-2. se garer par l'accès 1 ou 2 (ticket, paiement, abonnement proposé à la borne) ;
-3. s'abonner (formule « Mensuel » ou « Pack garantie ») ;
-4. voir l'état du parking (panneau et places) ;
-5. voir les clients, leur statut et où est leur voiture.
+Si Tkinter n'est pas installé (ou s'il n'y a pas d'écran), `python3 main.py` le signale et ouvre le menu console à la place.
+
+### Interface graphique
+
+La fenêtre a un bandeau « Client sélectionné » en haut (toutes les actions portent sur ce client), cinq onglets et un journal en bas qui affiche les messages (en vert ce qui a réussi, en rouge ce qui a été refusé) :
+
+| Onglet | Ce qu'on y fait |
+|---|---|
+| Parking | Les panneaux des accès 1 et 2 (places disponibles) et le plan des places : vert si libre, rouge si occupée, avec l'immatriculation de la voiture garée. En dessous, les voitures garées au parking partenaire |
+| Clients et abonnements | Créer un client et sa voiture, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner |
+| Entrée / sortie | Se garer par l'accès 1 ou 2 : la borne demande le mode de paiement et propose un abonnement, puis délivre le ticket. Reprendre sa voiture avec son ticket (sans ticket pour un super-abonné ou une voiture garée chez le partenaire) |
+| Services | Demander une maintenance, un entretien ou une livraison (date, heure, adresse), modifier la livraison en attente, réaliser les services en attente |
+| Statistiques | Consulter les statistiques et les éditer en texte, en page HTML ou en plan SVG |
+
+Le menu Fichier sauvegarde le parking (Ctrl+S, fichier daté dans `sauvegardes/`), « Sauvegarder sous... » et charge une sauvegarde (Ctrl+O).
+
+### Menu console
+
+Le menu console propose les mêmes fonctionnalités : créer un client, se garer, s'abonner, reprendre sa voiture, demander, modifier et réaliser des services, voir l'état du parking et les clients, consulter et éditer les statistiques, sauvegarder et charger le parking.
+
+Pack garantie : quand DreamPark n'a pas de place pour la voiture d'un super-abonné, elle est garée dans le parking partenaire (classe `ParkingPartenaire`). Il est simulé comme un parking sans limite de places : il ne gère ni les places ni leur numéro, il accepte toujours la voiture et garde la trace des passages.
 
 Le parking de démonstration a 2 niveaux (A et B) de 5 places de tailles différentes. Les places A5 et B5 sont les seules assez grandes pour une voiture de 2.40 m x 5.90 m : c'est pratique pour tester le parking plein et le parking partenaire.
+
+### Sauvegarder et recharger le parking
+
+Le choix 12 du menu enregistre tout l'état du parking (places, clients, voitures, abonnements, services et historique des passages) dans un fichier JSON. Par défaut, le fichier est daté et rangé dans `sauvegardes/` (par exemple `sauvegardes/dreampark_20261201_143700.json`), ce qui permet de garder des archives. Le choix 13 recharge une sauvegarde : le parking en cours est remplacé par une nouvelle instance recréée à partir du fichier.
+
+Le fichier JSON se lit avec n'importe quel éditeur, ce qui est pratique pour la maintenance. Le dossier `sauvegardes/` est dans le `.gitignore`.
 
 ---
 
@@ -191,19 +213,22 @@ Projet_parking/
 │   └── Partie1_Rapport.md
 ├── modele/                # classes métier
 │   ├── __init__.py
-│   ├── parking.py         # Parking, Place, Placement
+│   ├── parking.py         # Parking, Place, Placement, ParkingPartenaire
 │   ├── client.py          # Client, Voiture, Abonnement, Contrat
 │   ├── services.py        # Service, Maintenance, Entretien, Livraison, Voiturier
 │   ├── acces.py           # Acces, Camera, BorneTicket, PanneauAffichage, Teleporteur
 │   └── exceptions.py      # PlaceOccupeeError, PlaceIncompatibleError...
 ├── vue/                   # affichage console puis interface tkinter
 │   ├── __init__.py
-│   └── vue_console.py     # VueConsole : menus et saisies au clavier
+│   ├── vue_console.py     # VueConsole : menus et saisies au clavier
+│   ├── vue_graphique.py   # VueGraphique (fenêtre Tkinter) et BorneDialogue
+│   └── edition.py         # éditions des statistiques : texte, HTML, image SVG
 ├── controleur/            # lien entre la vue et le modèle
 │   ├── __init__.py
 │   └── controleur_parking.py  # ControleurParking : parking de démonstration, actions du menu
 ├── persistance/           # sauvegarde et chargement des données
-│   └── __init__.py
+│   ├── __init__.py
+│   └── sauvegarde_json.py # SauvegardeJSON : état complet du parking <-> fichier JSON
 └── tests/                 # tests unittest
     ├── __init__.py
     ├── test_parking.py            # TestParking
@@ -216,6 +241,9 @@ Projet_parking/
     ├── test_teleporteur.py        # TestTeleporteur
     ├── test_acces.py              # TestAcces (intégration, avec Mock)
     ├── test_controleur.py         # « Se garer » de bout en bout
+    ├── test_parking_partenaire.py # TestParkingPartenaire (pack garantie, sans limite)
+    ├── test_persistance.py        # sauvegarde puis chargement : on retrouve le même parking
+    ├── test_vue_graphique.py      # interface graphique (ignorés sans Tkinter ni écran)
     ├── test_client.py             # en pause, Partie 2
     └── test_services.py           # en pause, Partie 2
 ```

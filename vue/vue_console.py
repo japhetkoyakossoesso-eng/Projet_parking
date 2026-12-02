@@ -36,6 +36,8 @@ class VueConsole:
         print("9. Voir les clients")
         print("10. Consulter les statistiques")
         print("11. Éditer les statistiques")
+        print("12. Sauvegarder le parking")
+        print("13. Charger une sauvegarde")
         print("0. Quitter")
         return input("Votre choix : ").strip()
 
@@ -47,6 +49,11 @@ class VueConsole:
             if reponse:
                 return reponse
             print("Ce champ ne peut pas être vide.")
+
+    def demanderTexteOuDefaut(self, question, defaut):
+        """:return: le texte saisi, ou defaut si l'utilisateur appuie seulement sur Entrée (str)"""
+        reponse = input(f"{question} [{defaut}] : ").strip()
+        return reponse or defaut
 
     def demanderNombre(self, question):
         """:return: le nombre saisi (float) ; redemande tant que la saisie est invalide"""

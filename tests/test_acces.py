@@ -34,19 +34,16 @@ class TestAcces(unittest.TestCase):
         self.parking.ajouterPlace(self.place2)
         self.parking.ajouterPlace(self.place3)
 
-        # Création des composants simulés
         self.camera = Mock()
         self.borne = Mock()
         self.panneau = Mock()
         self.teleporteur_entree = Mock()
         self.teleporteur_sortie = Mock()
 
-        # Configuration de la caméra
         self.camera.capturerHauteur.return_value = 1.80
         self.camera.capturerLongueur.return_value = 4.50
         self.camera.capturerImmatr.return_value = "AB-123-CD"
 
-        # Configuration de la borne
         self.borne.delivrerTicket.return_value = "A1-AB123CD-0930"
         self.borne.recupererInfosCarte.return_value = ""
 
@@ -120,7 +117,6 @@ class TestAcces(unittest.TestCase):
         self.place2 = Place(2, "A", 1.00, 1.00)
         self.place3 = Place(3, "A", 1.00, 1.00)
 
-        # Remplacement des places du parking
         Parking._reinitialiser()
         self.parking = Parking(
             nbNiveaux=1,

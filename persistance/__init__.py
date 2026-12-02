@@ -1,1 +1,1 @@
-"""Persistance : sauvegarde et chargement des données du parking (json ou sqlite3)."""
+"""Persistance : sauvegarde et chargement de l'état du parking dans un fichier JSON."""

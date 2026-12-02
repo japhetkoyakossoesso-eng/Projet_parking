@@ -9,3 +9,8 @@ __pycache__/
 # IDE
 .vscode/
 .DS_Store
+
+# Sauvegardes du parking (données, pas du code)
+sauvegardes/
+*.json.tmp
+*.zip

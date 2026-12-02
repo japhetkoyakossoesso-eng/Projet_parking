@@ -163,10 +163,15 @@ class Client:
 
     @property
     def nbFrequentations(self):
-        """Attribut dérivé : nombre de placements de la voiture du client."""
+        """
+        Attribut dérivé : nombre de visites de la voiture du client dans DreamPark.
+
+        Les placements créés quand une maintenance ou un entretien regare la
+        voiture ne comptent pas : le client n'est pas revenu.
+        """
         if self.maVoiture is None:
             return 0
-        return len(self.maVoiture.mesPlacements)
+        return len([p for p in self.maVoiture.mesPlacements if not p.parService])
 
     def sAbonner(self, ab):
         """

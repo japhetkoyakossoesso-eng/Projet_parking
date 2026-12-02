@@ -49,7 +49,7 @@ class Service:
         self.rapport = f"{nomService.capitalize()} effectué(e) le {self.dateService:%d/%m/%Y à %H:%M}"
         place = Parking().rechercherPlace(v)
         if place is not None:
-            Placement(v, place)
+            Placement(v, place, parService=True)
 
 
 class Maintenance(Service):

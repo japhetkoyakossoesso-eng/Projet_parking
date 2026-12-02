@@ -1,10 +1,16 @@
 """
 Point d'entrée de l'application DreamPark.
 
-Menu console : se garer, reprendre sa voiture, s'abonner, demander des services
-et consulter ou éditer les statistiques.
-Lancement : python3 main.py (python main.py sous Windows).
+Deux interfaces, qui passent par le même contrôleur :
+- l'interface graphique (Tkinter), lancée par défaut : python3 main.py
+- le menu console : python3 main.py --console
+(sous Windows, remplacer python3 par python).
+
+Les deux permettent de se garer, reprendre sa voiture, s'abonner, demander des
+services, consulter ou éditer les statistiques, sauvegarder et charger le parking.
 """
+
+import sys
 
 from controleur.controleur_parking import ControleurParking
 from vue.vue_console import VueConsole
@@ -56,8 +62,7 @@ def seGarer(vue, ctrl):
     numAcces = vue.demanderEntier("Par quel accès entrez-vous (1 ou 2) ? ", 1, 2)
     vue.afficher(f"Carte lue : {ctrl.statut(client)}")
 
-    # Pas de place pour cette voiture : on le dit tout de suite, avec la raison,
-    # sans demander de payer (un super-abonné, lui, part au parking partenaire).
+    # pas de place : on refuse avant de faire payer (sauf super-abonné)
     raison = ctrl.raisonRefus(client)
     if raison is not None and not client.estSuperAbonne:
         vue.afficher(f"Accès refusé : {raison}")
@@ -161,6 +166,10 @@ def etatParking(vue, ctrl):
     vue.afficher()
     for ligne in ctrl.etatPlaces():
         vue.afficher(ligne)
+    partenaire = ctrl.voituresPartenaire()
+    vue.afficher()
+    vue.afficher(f"Parking partenaire (sans limite de places) : {len(partenaire)} voiture(s)"
+                 + (f" : {', '.join(partenaire)}" if partenaire else ""))
 
 
 def voirClients(vue, ctrl):
@@ -193,8 +202,38 @@ def editerStatistiques(vue, ctrl):
         vue.afficher(f"Impossible d'écrire le fichier : {e}")
 
 
-def main():
-    """Lance l'application DreamPark."""
+def sauvegarder(vue, ctrl):
+    """Enregistre l'état du parking dans un fichier JSON (par défaut, un nom daté)."""
+    vue.titre("Sauvegarder le parking")
+    chemin = vue.demanderTexteOuDefaut("Fichier de sauvegarde", ctrl.nomSauvegardeDatee())
+    if not chemin.endswith(".json"):
+        chemin += ".json"
+    reussi, message = ctrl.sauvegarder(chemin)
+    vue.afficher(message)
+
+
+def charger(vue, ctrl):
+    """Remplace le parking en cours par celui d'une sauvegarde."""
+    vue.titre("Charger une sauvegarde")
+    sauvegardes = ctrl.listeSauvegardes()
+    if sauvegardes:
+        vue.afficherListe(sauvegardes + ["Autre fichier..."])
+        choix = vue.demanderEntier("Numéro de la sauvegarde : ", 1, len(sauvegardes) + 1)
+        chemin = sauvegardes[choix - 1] if choix <= len(sauvegardes) else None
+    else:
+        vue.afficher(f"Aucune sauvegarde dans le dossier {ctrl.DOSSIER_SAUVEGARDES}/.")
+        chemin = None
+    if chemin is None:
+        chemin = vue.demanderTexte("Chemin du fichier : ")
+    if not vue.demanderOuiNon("Le parking en cours sera remplacé. Continuer ?"):
+        vue.afficher("Chargement annulé.")
+        return
+    reussi, message = ctrl.charger(chemin)
+    vue.afficher(message)
+
+
+def mainConsole():
+    """Lance l'application DreamPark en mode console."""
     vue = VueConsole()
     ctrl = ControleurParking()
     actions = {
@@ -209,6 +248,8 @@ def main():
         "9": voirClients,
         "10": consulterStatistiques,
         "11": editerStatistiques,
+        "12": sauvegarder,
+        "13": charger,
     }
     while True:
         try:
@@ -225,6 +266,32 @@ def main():
                 vue.afficher("\nAction annulée.")
         else:
             vue.afficher("Choix inconnu.")
+
+
+def mainGraphique():
+    """
+    Lance l'application DreamPark avec l'interface graphique.
+
+    :return: False si Tkinter n'est pas disponible (pas installé ou pas d'écran)
+    """
+    try:
+        import tkinter
+        from vue.vue_graphique import VueGraphique
+        racine = tkinter.Tk()
+    except Exception as e:  # ImportError (tkinter absent) ou TclError (pas d'écran)
+        print(f"Interface graphique indisponible ({e}).")
+        return False
+    VueGraphique(ControleurParking(), racine).lancer()
+    return True
+
+
+def main():
+    """Choisit l'interface : graphique par défaut, console avec l'option --console."""
+    if "--console" in sys.argv[1:]:
+        mainConsole()
+    elif not mainGraphique():
+        print("Passage au menu console.")
+        mainConsole()
 
 
 if __name__ == '__main__':

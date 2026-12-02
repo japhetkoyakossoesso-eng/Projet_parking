@@ -4,10 +4,9 @@ Classes Acces, Camera, BorneTicket, PanneauAffichage et Teleporteur.
 
 from datetime import datetime
 
-from modele.parking import Parking, Placement
+from modele.parking import Parking, Placement, PARTENAIRE
 
 MESSAGE_PLEIN = "Aucune place disponible pour votre véhicule"
-PARTENAIRE = "PARTENAIRE"
 
 
 class Camera:
@@ -132,7 +131,8 @@ class Teleporteur:
         """
         Prend en charge la voiture d'un super-abonné, sans ticket.
 
-        Si DreamPark est plein, la voiture est garée dans le parking partenaire
+        Si DreamPark n'a pas de place pour elle, la voiture est garée dans le
+        parking partenaire, qui n'a pas de limite de places
         (lieuStationnement = « PARTENAIRE »).
 
         :param v: la voiture (Voiture)
@@ -142,7 +142,7 @@ class Teleporteur:
         if place is not None:
             Placement(v, place)
             return f"Voiture garée en {place.idPlace}"
-        v.lieuStationnement = PARTENAIRE
+        Parking().monPartenaire.accueillir(v)
         return "Voiture garée dans le parking partenaire"
 
     def ramenerVoiture(self, placement):
@@ -220,7 +220,7 @@ class Acces:
         v = self.actionnerCamera(c)
         self.maBorne.recupererInfosCarte(c)
 
-        # Branche super-abonné : pas de recherche de place classique, pas de ticket
+        # super-abonné : pas de ticket
         if c.estSuperAbonne:
             message = self.telEntree.teleporterVoitureSuperAbonne(v)
             self.actionnerPanneau()
@@ -276,7 +276,7 @@ class Acces:
 
         voiture = client.maVoiture
 
-        # Cas 1 : voiture garée dans DreamPark
+        # garée chez nous
         if voiture.estDansParking:
             placement = None
 
@@ -293,9 +293,10 @@ class Acces:
 
             voiture = self.telSortie.ramenerVoiture(placement)
 
-        # Cas 2 : voiture garée dans le parking partenaire
+        # garée au partenaire
         elif voiture.lieuStationnement == PARTENAIRE:
-            voiture.lieuStationnement = None
+            if not self.monParking.monPartenaire.rendre(voiture):
+                voiture.lieuStationnement = None
 
         else:
             return None

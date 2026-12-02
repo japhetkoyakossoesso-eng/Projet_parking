@@ -4,8 +4,7 @@ Tests du use case « Reprendre la voiture » (Partie 2).
 Les méthodes testées ici sont écrites par Mohamed dans le modèle :
 Parking.retrouverPlacement, Teleporteur.ramenerVoiture,
 Acces.lancerProcedureSortie et Acces.lancerProcedureSortieSuperAbonne
-(voir Partie2_Repartition.md). Tant qu'elles n'existent pas, les classes
-de test sont sautées (skipUnless) ; elles s'activent toutes seules ensuite.
+(voir Partie2_Repartition.md).
 """
 
 import unittest

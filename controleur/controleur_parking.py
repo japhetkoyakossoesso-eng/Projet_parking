@@ -1,10 +1,13 @@
 """
-Contrôleur de l'application : fait le lien entre la vue console et le modèle.
+Contrôleur de l'application : fait le lien entre les vues (console, graphique) et le modèle.
 """
+
+import os
 
 from modele.parking import Parking, Place
 from modele.client import Client, Abonnement
 from modele.acces import Acces, MESSAGE_PLEIN, PARTENAIRE
+from persistance.sauvegarde_json import SauvegardeJSON
 
 
 class ControleurParking:
@@ -81,6 +84,16 @@ class ControleurParking:
         """Abonne le client à la formule choisie."""
         client.sAbonner(abonnement)
 
+    def seDesabonner(self, client):
+        """
+        Met fin à l'abonnement en cours du client.
+
+        :return: (réussi, message)
+        """
+        if not client.seDesabonner():
+            return False, f"{client.nom} n'a pas d'abonnement en cours."
+        return True, f"{client.nom} n'est plus abonné."
+
     # Se garer
     def estDejaGare(self, client):
         """:return: vrai si la voiture du client est déjà prise en charge (bool)"""
@@ -143,6 +156,11 @@ class ControleurParking:
         if resultat == MESSAGE_PLEIN:
             return False, f"{resultat} : {raison}"
         if etaitSuperAbonne:
+            if client.maVoiture.lieuStationnement == PARTENAIRE:
+                debut = ("Parking plein" if self.parking.nbPlacesLibres == 0
+                         else "Aucune place libre de DreamPark ne convient")
+                return True, (f"{debut} : la voiture {client.maVoiture.immatriculation} "
+                              "est envoyée au parking partenaire (pack garantie).")
             return True, resultat
         return True, f"Ticket : {resultat}"
 
@@ -247,7 +265,7 @@ class ControleurParking:
                 messages.append(f"{service.rapport}, voiture regarée : {self.lieu(client)}")
         return messages
 
-    # Statistiques (Partie 3)
+    # Statistiques
     SEUIL_REGULIER = 3  # nombre de passages à partir duquel on propose un abonnement
 
     def statistiques(self):
@@ -263,7 +281,11 @@ class ControleurParking:
             "dureeMoyenne": p.dureeMoyenneStationnement(),
             "tauxOccupation": p.tauxOccupation(),
             "clientsReguliers": [c.nom for c in p.clientsReguliers(self.clients, self.SEUIL_REGULIER)],
+            "seuilRegulier": self.SEUIL_REGULIER,
             "activiteParService": p.activiteParService(self.clients),
+            "servicesEffectues": p.servicesEffectues(self.clients),
+            "passagesPartenaire": len(p.monPartenaire.mesStationnements),
+            "passagesParVoiture": p.passagesParVoiture(),
             "places": [(pl.idPlace, pl.estLibre) for pl in p.mesPlaces],
         }
 
@@ -294,3 +316,83 @@ class ControleurParking:
             etat = "libre" if place.estLibre else "occupée"
             lignes.append(f"{place.idPlace:4} {place.longueur:.2f} m x {place.hauteur:.2f} m   {etat}")
         return lignes
+
+    def voituresPartenaire(self):
+        """:return: les immatriculations des voitures garées au parking partenaire (list de str)"""
+        return [v.immatriculation for v in self.parking.monPartenaire.voituresGarees]
+
+    def plan(self):
+        """
+        Décrit chaque place pour dessiner le plan du parking (interface graphique).
+
+        :return: un dictionnaire par place, avec les clés idPlace, niveau, longueur,
+            hauteur, estLibre et immat (immatriculation de la voiture garée, ou "")
+        """
+        places = []
+        for place in self.parking.mesPlaces:
+            immat = ""
+            for placement in place.mesPlacements:
+                if placement.estEnCours:
+                    immat = placement.voiture.immatriculation
+            places.append({"idPlace": place.idPlace, "niveau": place.niveau,
+                           "longueur": place.longueur, "hauteur": place.hauteur,
+                           "estLibre": place.estLibre, "immat": immat})
+        return places
+
+    # Persistance (sauvegarde et chargement)
+    DOSSIER_SAUVEGARDES = "sauvegardes"
+
+    def nomSauvegardeDatee(self):
+        """
+        Propose un nom de fichier daté, pour archiver l'état du parking.
+
+        :return: par exemple "sauvegardes/dreampark_20261201_1437.json" (str)
+        """
+        from datetime import datetime
+        return os.path.join(self.DOSSIER_SAUVEGARDES,
+                            f"dreampark_{datetime.now():%Y%m%d_%H%M%S}.json")
+
+    def listeSauvegardes(self):
+        """
+        :return: les fichiers .json du dossier des sauvegardes, du plus ancien
+            au plus récent (list de str), ou une liste vide
+        """
+        if not os.path.isdir(self.DOSSIER_SAUVEGARDES):
+            return []
+        return sorted(os.path.join(self.DOSSIER_SAUVEGARDES, f)
+                      for f in os.listdir(self.DOSSIER_SAUVEGARDES) if f.endswith(".json"))
+
+    def sauvegarder(self, chemin):
+        """
+        Enregistre tout l'état du parking (places, clients, abonnements, historique).
+
+        :param chemin: chemin du fichier JSON à écrire
+        :return: (réussi, message)
+        """
+        try:
+            SauvegardeJSON().sauvegarder(self.parking, self.clients, chemin)
+        except OSError as e:
+            return False, f"Impossible d'écrire la sauvegarde : {e}"
+        return True, f"Parking sauvegardé dans {chemin}"
+
+    def charger(self, chemin):
+        """
+        Remplace le parking en cours par celui d'une sauvegarde.
+
+        Si le fichier est absent ou invalide, rien ne change.
+
+        :param chemin: chemin du fichier JSON à lire
+        :return: (réussi, message)
+        """
+        try:
+            parking, clients = SauvegardeJSON().charger(chemin)
+        except FileNotFoundError:
+            return False, f"Fichier introuvable : {chemin}"
+        except (OSError, ValueError) as e:
+            return False, f"Sauvegarde illisible : {e}"
+        self.parking = parking
+        self.abonnements = list(parking.mesAbonnements)
+        self.acces = [Acces(parking), Acces(parking)]
+        self.clients = clients
+        return True, (f"Parking chargé depuis {chemin} : {len(parking.mesPlaces)} places, "
+                      f"{len(clients)} client(s), {len(parking.historiquePassages())} passage(s).")
