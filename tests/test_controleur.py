@@ -237,5 +237,73 @@ class TestControleurStatistiques(unittest.TestCase):
             self.ctrl.editerStatistiques("pdf", os.path.join(self.dossier.name, "s.pdf"))
 
 
+class TestControleurInterfaceGraphique(unittest.TestCase):
+    """Méthodes ajoutées au contrôleur pour l'interface graphique (Partie 4)."""
+
+    def setUp(self):
+        Parking._reinitialiser()
+        self.ctrl = ControleurParking()
+        self.client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+
+    def tearDown(self):
+        Parking._reinitialiser()
+
+    def entrerSortir(self):
+        _, message = self.ctrl.seGarer(self.client, 1)
+        self.ctrl.sortir(self.client, 1, message.replace("Ticket : ", ""))
+
+    def test_historique_client_jamais_venu(self):
+        self.assertEqual(self.ctrl.historiqueClient(self.client), [])
+
+    def test_historique_client_un_passage_termine(self):
+        self.entrerSortir()
+        historique = self.ctrl.historiqueClient(self.client)
+        self.assertEqual(len(historique), 1)
+        self.assertEqual(historique[0]["lieu"], "place A1")
+        self.assertIsNotNone(historique[0]["fin"])
+        self.assertFalse(historique[0]["parService"])
+
+    def test_historique_client_voiture_encore_garee(self):
+        self.ctrl.seGarer(self.client, 1)
+        self.assertIsNone(self.ctrl.historiqueClient(self.client)[-1]["fin"])
+
+    def test_historique_client_parking_partenaire(self):
+        """Super-abonné trop grand pour DreamPark : son passage chez le partenaire apparaît."""
+        grand = self.ctrl.nouveauClient("Sam", "Albi", "SS-111-SS", 2.90, 7.00)
+        self.ctrl.sAbonner(grand, self.ctrl.abonnements[1])
+        self.ctrl.seGarer(grand, 1)
+        historique = self.ctrl.historiqueClient(grand)
+        self.assertEqual([l["lieu"] for l in historique], ["parking partenaire"])
+
+    def test_historique_ne_melange_pas_les_clients(self):
+        bob = self.ctrl.nouveauClient("Bob", "Paris", "CD-456-EF", 1.80, 4.50)
+        self.ctrl.seGarer(bob, 1)
+        self.assertEqual(self.ctrl.historiqueClient(self.client), [])
+
+    def test_nb_passages_periode_aujourd_hui(self):
+        self.entrerSortir()
+        self.entrerSortir()
+        self.assertEqual(self.ctrl.nbPassagesPeriode(date.today(), date.today()), 2)
+
+    def test_nb_passages_periode_sans_passage(self):
+        self.entrerSortir()
+        self.assertEqual(self.ctrl.nbPassagesPeriode(date(2020, 1, 1), date(2020, 1, 31)), 0)
+
+    def test_nb_passages_periode_dates_inversees(self):
+        with self.assertRaises(ValueError):
+            self.ctrl.nbPassagesPeriode(date(2026, 12, 10), date(2026, 12, 1))
+
+    def test_est_regulier_au_seuil(self):
+        for _ in range(self.ctrl.SEUIL_REGULIER):
+            self.entrerSortir()
+        self.assertTrue(self.ctrl.estRegulier(self.client))
+
+    def test_est_regulier_abonne_exclu(self):
+        for _ in range(self.ctrl.SEUIL_REGULIER):
+            self.entrerSortir()
+        self.ctrl.sAbonner(self.client, self.ctrl.abonnements[0])
+        self.assertFalse(self.ctrl.estRegulier(self.client))
+
+
 if __name__ == "__main__":
     unittest.main()

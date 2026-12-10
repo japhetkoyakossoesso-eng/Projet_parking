@@ -20,6 +20,7 @@ from vue.edition import EditionTexte
 VERT = "#2e7d32"
 ROUGE = "#c62828"
 GRIS = "#555555"
+ORANGE = "#e65100"
 
 
 class VueGraphique:
@@ -152,18 +153,33 @@ class VueGraphique:
         ttk.Button(abo, text="S'abonner", command=self.sAbonner).pack(fill="x", pady=2)
         ttk.Button(abo, text="Se désabonner", command=self.seDesabonner).pack(fill="x", pady=2)
 
-        droite = ttk.LabelFrame(onglet, text="Clients (cliquez sur une ligne pour sélectionner le client)", padding=6)
-        droite.pack(side="left", fill="both", expand=True)
+        colonne = ttk.Frame(onglet)
+        colonne.pack(side="left", fill="both", expand=True)
+        droite = ttk.LabelFrame(colonne, text="Clients (cliquez sur une ligne pour sélectionner le client)", padding=6)
+        droite.pack(fill="both", expand=True)
         colonnes = ("nom", "immat", "statut", "lieu", "services")
-        self.tableClients = ttk.Treeview(droite, columns=colonnes, show="headings", height=12)
-        for col, titre, largeur in [("nom", "Nom", 140), ("immat", "Immatriculation", 120),
-                                    ("statut", "Statut", 110), ("lieu", "Voiture", 140),
-                                    ("services", "Services en attente", 130)]:
+        self.tableClients = ttk.Treeview(droite, columns=colonnes, show="headings", height=8)
+        for col, titre, largeur in [("nom", "Nom", 100), ("immat", "Immatriculation", 110),
+                                    ("statut", "Statut", 160), ("lieu", "Voiture", 120),
+                                    ("services", "Services", 70)]:
             self.tableClients.heading(col, text=titre)
             self.tableClients.column(col, width=largeur)
         self.tableClients.pack(fill="both", expand=True)
-        self.tableClients.bind("<Double-1>", self.__selectionnerDepuisTable)
+        self.tableClients.tag_configure("regulier", foreground=ORANGE)
         self.tableClients.bind("<<TreeviewSelect>>", self.__selectionnerDepuisTable)
+        ttk.Label(droite, text="En orange : client régulier non abonné, à qui proposer un abonnement.",
+                  foreground=GRIS).pack(anchor="w")
+
+        # trace de passage de la voiture du client sélectionné
+        histo = ttk.LabelFrame(colonne, text="Passages de la voiture du client sélectionné", padding=6)
+        histo.pack(fill="both", expand=True, pady=(8, 0))
+        self.tableHistorique = ttk.Treeview(histo, columns=("lieu", "entree", "sortie", "motif"),
+                                            show="headings", height=6)
+        for col, titre, largeur in [("lieu", "Lieu", 150), ("entree", "Entrée", 140),
+                                    ("sortie", "Sortie", 140), ("motif", "Motif", 160)]:
+            self.tableHistorique.heading(col, text=titre)
+            self.tableHistorique.column(col, width=largeur)
+        self.tableHistorique.pack(fill="both", expand=True)
 
     def __creerOngletEntreeSortie(self, onglets):
         """Use cases « Se garer » et « Reprendre la voiture »."""
@@ -211,8 +227,7 @@ class VueGraphique:
         self.varService = tk.StringVar(value="maintenance")
         for valeur, texte in [("maintenance", "Maintenance"), ("entretien", "Entretien"),
                               ("livraison", "Livraison")]:
-            ttk.Radiobutton(gauche, text=texte, value=valeur, variable=self.varService,
-                            command=self.__activerChampsLivraison).pack(anchor="w")
+            ttk.Radiobutton(gauche, text=texte, value=valeur, variable=self.varService).pack(anchor="w")
 
         livraison = ttk.LabelFrame(gauche, text="Livraison", padding=6)
         livraison.pack(fill="x", pady=8)
@@ -228,6 +243,8 @@ class VueGraphique:
         self.champAdresse = ttk.Entry(livraison, width=26)
         self.champAdresse.grid(row=2, column=1, pady=2)
         self.champsLivraison = [self.champDate, self.champHeure, self.champAdresse]
+        # les champs s'activent dès que le choix du service change
+        self.varService.trace_add("write", lambda *args: self.__activerChampsLivraison())
 
         ttk.Button(gauche, text="Demander le service", command=self.demanderService).pack(fill="x", pady=2)
         ttk.Button(gauche, text="Modifier la livraison en attente",
@@ -258,6 +275,22 @@ class VueGraphique:
             ttk.Button(boutons, text=texte,
                        command=lambda f=format, x=extension: self.editerStatistiques(f, x)
                        ).pack(side="left", padx=2)
+
+        periode = ttk.Frame(onglet)
+        periode.pack(fill="x", pady=(8, 0))
+        ttk.Label(periode, text="Passages du").pack(side="left")
+        aujourdhui = datetime.now().strftime("%d/%m/%Y")
+        self.champDebut = ttk.Entry(periode, width=11)
+        self.champDebut.insert(0, aujourdhui)
+        self.champDebut.pack(side="left", padx=4)
+        ttk.Label(periode, text="au").pack(side="left")
+        self.champFin = ttk.Entry(periode, width=11)
+        self.champFin.insert(0, aujourdhui)
+        self.champFin.pack(side="left", padx=4)
+        ttk.Button(periode, text="Compter", command=self.compterPassages).pack(side="left", padx=4)
+        self.labelPeriode = ttk.Label(periode, text="")
+        self.labelPeriode.pack(side="left", padx=6)
+
         self.texteStats = tk.Text(onglet, height=20, font=("Courier", 11), state="disabled")
         self.texteStats.pack(fill="both", expand=True, pady=(8, 0))
 
@@ -313,8 +346,11 @@ class VueGraphique:
 
         self.tableClients.delete(*self.tableClients.get_children())
         for i, c in enumerate(self.ctrl.clients):
-            self.tableClients.insert("", "end", iid=str(i), values=(
-                c.nom, c.maVoiture.immatriculation, self.ctrl.statut(c), self.ctrl.lieu(c),
+            statut, tags = self.ctrl.statut(c), ()
+            if self.ctrl.estRegulier(c):
+                statut, tags = statut + " (régulier)", ("regulier",)
+            self.tableClients.insert("", "end", iid=str(i), tags=tags, values=(
+                c.nom, c.maVoiture.immatriculation, statut, self.ctrl.lieu(c),
                 len(self.ctrl.servicesEnAttente(c))))
         if 0 <= self.choixClient.current() < len(self.ctrl.clients):
             self.tableClients.selection_set(str(self.choixClient.current()))
@@ -343,6 +379,15 @@ class VueGraphique:
             text=f"{len(partenaire)} voiture(s) garée(s)" + (f" : {', '.join(partenaire)}" if partenaire
                                                              else ""))
 
+        # passages du client
+        self.tableHistorique.delete(*self.tableHistorique.get_children())
+        if client is not None:
+            for ligne in self.ctrl.historiqueClient(client):
+                sortie = f"{ligne['fin']:%d/%m/%Y %H:%M}" if ligne["fin"] else "encore garée"
+                motif = "retour d'un service" if ligne["parService"] else "stationnement"
+                self.tableHistorique.insert("", "end", values=(
+                    ligne["lieu"], f"{ligne['debut']:%d/%m/%Y %H:%M}", sortie, motif))
+
         # services en attente
         self.listeServices.delete(0, "end")
         if client is not None:
@@ -358,7 +403,7 @@ class VueGraphique:
     def __decrireService(self, service):
         """:return: une ligne lisible pour un service en attente (str)"""
         nom = type(service).__name__
-        texte = f"{nom} demandée le {service.dateDemande:%d/%m/%Y à %H:%M}"
+        texte = f"{nom} (demande du {service.dateDemande:%d/%m/%Y à %H:%M})"
         if hasattr(service, "adresse"):
             jour = service.dateLivraison
             if hasattr(jour, "strftime"):
@@ -547,7 +592,6 @@ class VueGraphique:
         if client is None:
             return
         self.varService.set("livraison")
-        self.__activerChampsLivraison()
         saisie = self.__lireLivraison()
         if saisie is None:
             return
@@ -566,6 +610,21 @@ class VueGraphique:
         for message in messages:
             self.journal(message, "impossible" not in message)
         self.rafraichir()
+
+    def compterPassages(self):
+        """Affiche le nombre de passages entre les deux dates saisies."""
+        try:
+            debut = datetime.strptime(self.champDebut.get().strip(), "%d/%m/%Y").date()
+            fin = datetime.strptime(self.champFin.get().strip(), "%d/%m/%Y").date()
+        except ValueError:
+            self.labelPeriode.config(text="Date invalide, exemple : 25/12/2026", foreground=ROUGE)
+            return
+        try:
+            nb = self.ctrl.nbPassagesPeriode(debut, fin)
+        except ValueError as e:
+            self.labelPeriode.config(text=str(e), foreground=ROUGE)
+            return
+        self.labelPeriode.config(text=f"{nb} passage(s)", foreground="")
 
     def editerStatistiques(self, format, extension):
         """Enregistre les statistiques dans un fichier choisi par l'utilisateur."""
@@ -599,6 +658,7 @@ class VueGraphique:
             self.__sauvegarderDans(chemin)
 
     def __sauvegarderDans(self, chemin):
+        """Appelle le contrôleur et retient le fichier si tout s'est bien passé."""
         reussi, message = self.ctrl.sauvegarder(chemin)
         if reussi:
             self.cheminSauvegarde = chemin

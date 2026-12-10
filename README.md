@@ -73,20 +73,15 @@ git clone <adresse-du-depot> Projet_parking
 cd Projet_parking
 ```
 
-Chaque partie du projet est livrée sur sa propre branche :
+Tout le travail est sur la branche `main`. Chaque partie est aussi rendue sous forme de zip (`KOYAKOSSOESSO_AYACHI_PartieXX.zip`) :
 
-| Branche | Contenu |
+| Partie | Contenu |
 |---|---|
-| `partie0` | Spécification fonctionnelle et spécification des tests |
-| `partie1` | Use case « Se garer » |
-| `partie2` | Use case « Reprendre la voiture » |
-| `partie3` | Gestion des statistiques |
-| `partie4` | Interface graphique |
-
-Pour passer sur une branche :
-```bash
-git checkout partie1
-```
+| 0 | Spécification fonctionnelle et spécification des tests |
+| 1 | Use case « Se garer » |
+| 2 | Use case « Reprendre la voiture » |
+| 3 | Gestion des statistiques et persistance |
+| 4 | Interface graphique |
 
 ---
 
@@ -129,10 +124,10 @@ La fenêtre a un bandeau « Client sélectionné » en haut (toutes les actions 
 | Onglet | Ce qu'on y fait |
 |---|---|
 | Parking | Les panneaux des accès 1 et 2 (places disponibles) et le plan des places : vert si libre, rouge si occupée, avec l'immatriculation de la voiture garée. En dessous, les voitures garées au parking partenaire |
-| Clients et abonnements | Créer un client et sa voiture, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner |
+| Clients et abonnements | Créer un client et sa voiture, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner. Les clients réguliers non abonnés sont en orange (on peut leur proposer un abonnement). En dessous, la trace de passage de la voiture du client sélectionné |
 | Entrée / sortie | Se garer par l'accès 1 ou 2 : la borne demande le mode de paiement et propose un abonnement, puis délivre le ticket. Reprendre sa voiture avec son ticket (sans ticket pour un super-abonné ou une voiture garée chez le partenaire) |
 | Services | Demander une maintenance, un entretien ou une livraison (date, heure, adresse), modifier la livraison en attente, réaliser les services en attente |
-| Statistiques | Consulter les statistiques et les éditer en texte, en page HTML ou en plan SVG |
+| Statistiques | Consulter les statistiques, compter les passages entre deux dates, et les éditer en texte, en page HTML ou en plan SVG |
 
 Le menu Fichier sauvegarde le parking (Ctrl+S, fichier daté dans `sauvegardes/`), « Sauvegarder sous... » et charge une sauvegarde (Ctrl+O).
 
@@ -146,7 +141,7 @@ Le parking de démonstration a 2 niveaux (A et B) de 5 places de tailles différ
 
 ### Sauvegarder et recharger le parking
 
-Le choix 12 du menu enregistre tout l'état du parking (places, clients, voitures, abonnements, services et historique des passages) dans un fichier JSON. Par défaut, le fichier est daté et rangé dans `sauvegardes/` (par exemple `sauvegardes/dreampark_20261201_143700.json`), ce qui permet de garder des archives. Le choix 13 recharge une sauvegarde : le parking en cours est remplacé par une nouvelle instance recréée à partir du fichier.
+Le choix 12 du menu console (ou Fichier > Sauvegarder dans la fenêtre) enregistre tout l'état du parking (places, clients, voitures, abonnements, services et historique des passages) dans un fichier JSON. Par défaut, le fichier est daté et rangé dans `sauvegardes/` (par exemple `sauvegardes/dreampark_20261201_143700.json`), ce qui permet de garder des archives. Le choix 13 (ou Fichier > Charger) recharge une sauvegarde : le parking en cours est remplacé par une nouvelle instance recréée à partir du fichier.
 
 Le fichier JSON se lit avec n'importe quel éditeur, ce qui est pratique pour la maintenance. Le dossier `sauvegardes/` est dans le `.gitignore`.
 
@@ -175,7 +170,7 @@ coverage run -m unittest discover tests
 coverage report -m
 ```
 
-Sur la branche `partie1`, la commande affiche « OK (skipped=32) » : les tests du use case « Se garer » passent, et les 32 tests de `test_client.py` et `test_services.py` restent en pause (`@unittest.skip`) pour la Partie 2.
+Les tests de l'interface graphique (`test_vue_graphique.py`) sont ignorés si Tkinter n'est pas installé ou s'il n'y a pas d'écran.
 
 Pensez à relancer tous les tests avant chaque commit, pour vérifier qu'une modification n'a rien cassé.
 
@@ -210,7 +205,7 @@ Projet_parking/
 ├── README.md
 ├── docs/
 │   ├── Partie0_Specification.md
-│   └── Partie1_Rapport.md
+│   └── Partie1_Rapport.md ... Partie4_Rapport.md
 ├── modele/                # classes métier
 │   ├── __init__.py
 │   ├── parking.py         # Parking, Place, Placement, ParkingPartenaire
@@ -240,12 +235,15 @@ Projet_parking/
     ├── test_panneau_affichage.py  # TestPanneauAffichage
     ├── test_teleporteur.py        # TestTeleporteur
     ├── test_acces.py              # TestAcces (intégration, avec Mock)
-    ├── test_controleur.py         # « Se garer » de bout en bout
+    ├── test_controleur.py         # le contrôleur de bout en bout
     ├── test_parking_partenaire.py # TestParkingPartenaire (pack garantie, sans limite)
     ├── test_persistance.py        # sauvegarde puis chargement : on retrouve le même parking
     ├── test_vue_graphique.py      # interface graphique (ignorés sans Tkinter ni écran)
-    ├── test_client.py             # en pause, Partie 2
-    └── test_services.py           # en pause, Partie 2
+    ├── test_client.py             # TestClient, TestAbonnement, TestContrat
+    ├── test_services.py           # maintenance, entretien, livraison
+    ├── test_sortie.py             # « Reprendre la voiture »
+    ├── test_statistiques.py       # statistiques du parking
+    └── test_edition.py            # éditions texte, HTML, SVG
 ```
 
 Les fichiers `__init__.py` ne contiennent qu'une docstring. Ils permettent d'importer les classes d'un dossier à l'autre, par exemple `from modele.parking import Parking` dans les tests.

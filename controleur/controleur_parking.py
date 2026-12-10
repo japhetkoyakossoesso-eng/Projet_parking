@@ -221,7 +221,8 @@ class ControleurParking:
             return False, f"Demande refusée : {e}"
         if service is False:
             return False, "Les services sont réservés aux abonnés."
-        return True, f"Demande de {typeService} enregistrée."
+        article = "d'" if typeService == "entretien" else "de "
+        return True, f"Demande {article}{typeService} enregistrée."
 
     def modifierLivraison(self, client, dateLiv, heure, adresse):
         """
@@ -288,6 +289,41 @@ class ControleurParking:
             "passagesParVoiture": p.passagesParVoiture(),
             "places": [(pl.idPlace, pl.estLibre) for pl in p.mesPlaces],
         }
+
+    def nbPassagesPeriode(self, debut, fin):
+        """
+        Nombre de passages entre deux dates (bornes incluses).
+
+        :param debut: premier jour (date)
+        :param fin: dernier jour, compté en entier (date)
+        :return: le nombre de passages (int)
+        :raises ValueError: si debut est après fin
+        """
+        if debut > fin:
+            raise ValueError("La date de début est après la date de fin.")
+        return self.parking.nbPassages(debut, fin)
+
+    def historiqueClient(self, client):
+        """
+        Trace de passage de la voiture du client, à DreamPark et au parking partenaire.
+
+        :return: une liste de dictionnaires (clés lieu, debut, fin, parService),
+            du plus ancien au plus récent ; fin vaut None si la voiture y est encore
+        """
+        immat = client.maVoiture.immatriculation
+        lignes = []
+        for p in self.parking.historiqueVoiture(immat):
+            lignes.append({"lieu": f"place {p.place.idPlace}", "debut": p.dateDebut,
+                           "fin": p.dateFin, "parService": p.parService})
+        for s in self.parking.monPartenaire.mesStationnements:
+            if s.voiture.immatriculation == immat:
+                lignes.append({"lieu": "parking partenaire", "debut": s.dateDebut,
+                               "fin": s.dateFin, "parService": False})
+        return sorted(lignes, key=lambda l: l["debut"])
+
+    def estRegulier(self, client):
+        """:return: vrai si on peut proposer un abonnement à ce client (bool)"""
+        return client in self.parking.clientsReguliers(self.clients, self.SEUIL_REGULIER)
 
     def editerStatistiques(self, format, chemin):
         """
