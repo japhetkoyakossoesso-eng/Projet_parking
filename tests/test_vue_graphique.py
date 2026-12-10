@@ -7,7 +7,6 @@ Ces tests sont ignorés si Tkinter n'est pas installé ou s'il n'y a pas d'écra
 
 import os
 import tempfile
-from datetime import date
 import unittest
 from unittest import mock
 
@@ -87,7 +86,7 @@ class TestVueGraphique(unittest.TestCase):
         self.vue.demanderService()
         self.assertEqual(self.vue.listeServices.size(), 1)
 
-    def test_partenaire_affiche_dans_l_onglet_parking(self):
+    def test_partenaire_affiche_dans_la_page_parking(self):
         """Pack garantie et DreamPark trop petit pour la voiture : elle apparaît chez le partenaire."""
         client = self.creerClient(hauteur="2.90", longueur="7.00")
         self.vue.choixFormule.current(1)
@@ -197,6 +196,19 @@ class TestVueGraphique(unittest.TestCase):
                 self.vue.editerStatistiques("html", ".html")
             self.assertTrue(os.path.exists(chemin))
         self.assertIn("Fichier créé", self.texteJournal())
+
+    def test_menu_change_de_page(self):
+        self.vue.afficherPage("Statistiques")
+        self.assertEqual(self.vue.titrePage.cget("text"), "Statistiques")
+        self.assertEqual(self.vue.pageActive, "Statistiques")
+
+    def test_chiffres_cles_apres_une_entree(self):
+        self.creerClient()
+        with mock.patch("vue.vue_graphique.BorneDialogue", return_value=mock.Mock(resultat=("CB", None))):
+            self.vue.seGarer()
+        self.assertEqual(self.vue.kpiLibres.cget("text"), "9 / 10")
+        self.assertEqual(self.vue.kpiOccupation.cget("text"), "10 %")
+        self.assertEqual(self.vue.badgeStatut.cget("text"), "non abonné")
 
 
 if __name__ == "__main__":

@@ -119,17 +119,17 @@ Si Tkinter n'est pas installé (ou s'il n'y a pas d'écran), `python3 main.py` l
 
 ### Interface graphique
 
-La fenêtre a un bandeau « Client sélectionné » en haut (toutes les actions portent sur ce client), cinq onglets et un journal en bas qui affiche les messages (en vert ce qui a réussi, en rouge ce qui a été refusé) :
+La fenêtre a un menu sombre à gauche pour passer d'une page à l'autre, le client sélectionné en haut (toutes les actions portent sur ce client) et un journal en bas qui affiche les messages (en vert ce qui a réussi, en rouge ce qui a été refusé). Elle n'utilise que Tkinter, avec le thème ttk « clam » recoloré. Des captures sont dans `docs/captures/`.
 
-| Onglet | Ce qu'on y fait |
+| Page | Ce qu'on y fait |
 |---|---|
-| Parking | Les panneaux des accès 1 et 2 (places disponibles) et le plan des places : vert si libre, rouge si occupée, avec l'immatriculation de la voiture garée. En dessous, les voitures garées au parking partenaire |
-| Clients et abonnements | Créer un client et sa voiture, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner. Les clients réguliers non abonnés sont en orange (on peut leur proposer un abonnement). En dessous, la trace de passage de la voiture du client sélectionné |
+| Parking | Les chiffres clés, les panneaux des accès 1 et 2 (places disponibles) et le plan des places : vert si libre, rouge si occupée, avec l'immatriculation de la voiture garée. En dessous, les voitures garées au parking partenaire |
+| Clients | Créer un client et sa voiture, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner. Les clients réguliers non abonnés sont en orange (on peut leur proposer un abonnement). En dessous, la trace de passage de la voiture du client sélectionné |
 | Entrée / sortie | Se garer par l'accès 1 ou 2 : la borne demande le mode de paiement et propose un abonnement, puis délivre le ticket. Reprendre sa voiture avec son ticket (sans ticket pour un super-abonné ou une voiture garée chez le partenaire) |
 | Services | Demander une maintenance, un entretien ou une livraison (date, heure, adresse), modifier la livraison en attente, réaliser les services en attente |
-| Statistiques | Consulter les statistiques, compter les passages entre deux dates, et les éditer en texte, en page HTML ou en plan SVG |
+| Statistiques | Consulter les statistiques (chiffres clés et graphiques), compter les passages entre deux dates, et les éditer en texte, en page HTML ou en plan SVG |
 
-Le menu Fichier sauvegarde le parking (Ctrl+S, fichier daté dans `sauvegardes/`), « Sauvegarder sous... » et charge une sauvegarde (Ctrl+O).
+Les boutons en bas du menu de gauche et le menu Fichier sauvegardent le parking (Ctrl+S, fichier daté dans `sauvegardes/`), « Sauvegarder sous... » et chargent une sauvegarde (Ctrl+O).
 
 ### Menu console
 

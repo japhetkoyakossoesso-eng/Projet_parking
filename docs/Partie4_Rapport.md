@@ -31,11 +31,11 @@ Le menu console reste disponible (`python3 main.py --console`). Les deux interfa
 
 | Dossier | Contenu |
 |---|---|
-| vue/ | vue_graphique.py : classe VueGraphique (la fenêtre, 5 onglets) et BorneDialogue (la fenêtre de la borne pour un non abonné) |
+| vue/ | vue_graphique.py : classe VueGraphique (la fenêtre, menu latéral et 5 pages) et BorneDialogue (l'écran de la borne pour un non abonné) |
 | controleur/ | Méthodes pour la fenêtre : plan(), seDesabonner(), historiqueClient(), nbPassagesPeriode(), estRegulier() |
 | main.py | Lance l'interface graphique par défaut, le menu console avec --console. Si Tkinter ou l'écran manque, on passe au menu console |
-| tests/ | test_vue_graphique.py (18 tests) et une nouvelle classe de tests dans test_controleur.py (10 tests) |
-| docs/captures/ | Captures d'écran des onglets |
+| tests/ | test_vue_graphique.py (20 tests) et une nouvelle classe de tests dans test_controleur.py (10 tests) |
+| docs/captures/ | Captures d'écran des pages et de la borne |
 
 La vue ne contient aucune règle métier. Elle lit ce que l'utilisateur saisit, appelle le contrôleur, puis affiche ce qu'il renvoie. Par exemple, pour savoir si une voiture peut entrer, la fenêtre appelle `ctrl.raisonRefus(client)` : elle ne regarde jamais elle-même les places du parking.
 
@@ -45,27 +45,43 @@ La vue ne contient aucune règle métier. Elle lit ce que l'utilisateur saisit, 
 python3 main.py
 ```
 
-En haut, le bandeau « Client sélectionné » : toutes les actions portent sur ce client. En bas, le journal affiche les messages du contrôleur, en vert ce qui a réussi et en rouge ce qui a été refusé.
+### L'apparence
 
-| Onglet | Ce qu'on y fait |
+On voulait une fenêtre qui ressemble à une application actuelle, sans rien installer. On a donc gardé Tkinter et recoloré le thème ttk « clam » (le seul thème intégré qui accepte les couleurs sur Mac, Windows et Linux) :
+
+- à gauche, un menu sombre avec le logo et une entrée par page ; la page active est en violet et les entrées s'éclairent au passage de la souris ;
+- en haut, le titre de la page et une carte « Client sélectionné » avec une pastille de couleur selon le statut (gris : non abonné, violet : abonné, doré : super abonné). Toutes les actions portent sur ce client ;
+- le contenu est rangé dans des cartes blanches sur un fond gris clair ;
+- les chiffres clés (places libres, taux d'occupation, passages, voitures chez le partenaire) sont dans de petites cartes avec une barre de couleur ;
+- en bas, le journal façon terminal : vert pour ce qui a réussi, rouge pour ce qui a été refusé.
+
+Les dessins (plan, voitures, graphiques) sont faits sur des `Canvas`, avec des rectangles aux coins arrondis obtenus par un polygone lissé (`smooth=True`).
+
+### Les pages
+
+| Page | Ce qu'on y fait |
 |---|---|
-| Parking | Les panneaux des accès 1 et 2 et le plan : une ligne par niveau, une case par place, verte si libre, rouge si occupée, avec ses dimensions et l'immatriculation de la voiture garée. En dessous, les voitures du parking partenaire |
-| Clients et abonnements | Formulaire de création d'un client, choix de la formule, boutons S'abonner et Se désabonner. Le tableau des clients donne leur statut, où est leur voiture et leurs services en attente ; un client régulier non abonné est écrit en orange. Le second tableau donne tous les passages de la voiture du client sélectionné |
-| Entrée / sortie | Se garer (choix de l'accès, puis fenêtre de la borne) et Reprendre ma voiture (choix de l'accès et ticket, prérempli avec le dernier ticket délivré) |
+| Parking | Les chiffres clés, les deux panneaux lumineux des accès, et le plan : une rangée par niveau avec son allée, une case par place avec ses dimensions. Une place libre est verte ; une place occupée est rouge, avec une petite voiture dessinée et sa plaque. En dessous, les voitures du parking partenaire |
+| Clients | Formulaire de création d'un client, choix de la formule, boutons S'abonner et Se désabonner. Le tableau des clients donne leur statut, où est leur voiture et leurs services en attente ; un client régulier non abonné est écrit en orange. Le second tableau donne tous les passages de la voiture du client sélectionné |
+| Entrée / sortie | Se garer : on choisit l'accès avec deux gros boutons, puis la borne s'ouvre ; le ticket délivré s'affiche comme un vrai ticket jaune. Reprendre ma voiture : choix de l'accès et ticket, prérempli avec le dernier ticket délivré |
 | Services | Maintenance, entretien ou livraison (date, heure, adresse). Les champs de livraison ne s'activent que si on choisit la livraison. Liste des services en attente et bouton pour les réaliser |
-| Statistiques | Les chiffres de la Partie 3, le nombre de passages entre deux dates, et les trois boutons d'édition |
+| Statistiques | Les chiffres clés, le nombre de passages entre deux dates, un graphique en barres des passages par jour, un autre des services demandés, le rapport complet de la Partie 3 et les trois boutons d'édition (texte, HTML, SVG) |
 
-Le menu Fichier propose Sauvegarder (Ctrl+S, fichier daté dans `sauvegardes/`), Sauvegarder sous..., Charger une sauvegarde (Ctrl+O, avec une confirmation car le parking en cours est remplacé) et Quitter.
+La borne est une petite fenêtre séparée : bandeau sombre avec le numéro de l'accès, textes fournis par le contrôleur, mode de paiement et abonnement proposé.
 
-![Onglet Parking](captures/parking.png)
+Les boutons Sauvegarder et Charger sont en bas du menu de gauche. Le menu Fichier propose aussi Sauvegarder (Ctrl+S, fichier daté dans `sauvegardes/`), Sauvegarder sous..., Charger une sauvegarde (Ctrl+O, avec une confirmation car le parking en cours est remplacé) et Quitter.
 
-![Onglet Clients et abonnements](captures/clients.png)
+![Page Parking](captures/parking.png){width=100%}
 
-![Onglet Entrée / sortie](captures/entree_sortie.png)
+![Page Clients](captures/clients.png){width=100%}
 
-![Onglet Services](captures/services.png)
+![Page Entrée / sortie](captures/entree_sortie.png){width=100%}
 
-![Onglet Statistiques](captures/statistiques.png)
+![La borne à tickets](captures/borne.png){width=100%}
+
+![Page Services](captures/services.png){width=100%}
+
+![Page Statistiques](captures/statistiques.png){width=100%}
 
 Les erreurs de saisie (champ vide, hauteur qui n'est pas un nombre, date invalide) sont signalées par une petite fenêtre ou en rouge, et le programme continue.
 
@@ -75,13 +91,13 @@ Les erreurs de saisie (champ vide, hauteur qui n'est pas un nombre, date invalid
 python3 -m unittest discover -s tests -v
 ```
 
-Résultat : 257 tests, OK. Les 18 tests de l'interface sont ignorés sur une machine sans Tkinter ou sans écran (ils sont marqués `skipUnless`).
+Résultat : 259 tests, OK. Les 20 tests de l'interface sont ignorés sur une machine sans Tkinter ou sans écran (ils sont marqués `skipUnless`).
 
 Pour tester la fenêtre sans cliquer, on remplit les champs par programme, on appelle la méthode du bouton (`vue.seGarer()`, `vue.sortir()`…) et on regarde ce qui est affiché. Les fenêtres qui attendent l'utilisateur (borne, choix de fichier, confirmation) sont remplacées par des `mock`.
 
 | Fichier | Ce qui est vérifié |
 |---|---|
-| test_vue_graphique.py | Création d'un client (il devient le client sélectionné), hauteur invalide, entrée puis sortie avec le ticket et panneau mis à jour, borne annulée, abonnement et service, voiture au parking partenaire, sauvegarde puis chargement, trace de passage du client sélectionné (et changement de client), client régulier en orange, passages entre deux dates (cas normal, date invalide, dates inversées), modification d'une livraison, réalisation d'une maintenance, désabonnement, action sans client sélectionné, édition HTML |
+| test_vue_graphique.py | Navigation entre les pages, chiffres clés après une entrée, création d'un client (il devient le client sélectionné), hauteur invalide, entrée puis sortie avec le ticket et panneau mis à jour, borne annulée, abonnement et service, voiture au parking partenaire, sauvegarde puis chargement, trace de passage du client sélectionné (et changement de client), client régulier en orange, passages entre deux dates (cas normal, date invalide, dates inversées), modification d'une livraison, réalisation d'une maintenance, désabonnement, action sans client sélectionné, édition HTML |
 | test_controleur.py | historiqueClient (jamais venu, passage terminé, voiture encore garée, parking partenaire, pas de mélange entre clients), nbPassagesPeriode (aujourd'hui, période sans passage, dates inversées), estRegulier (seuil atteint, abonné exclu) |
 
 Les 229 tests des parties précédentes passent toujours.
@@ -106,9 +122,9 @@ On a continué d'alterner les rôles (P1 : Japhet modèle, P2 : Mohamed modèle,
 
 | Membre | Travail |
 |---|---|
-| Ayachi Mohamed Ramzi | Interface graphique (vue_graphique.py), méthodes ajoutées au contrôleur, main.py |
+| Ayachi Mohamed Ramzi | Interface graphique (vue_graphique.py : pages, thème, plan et graphiques), méthodes ajoutées au contrôleur, main.py |
 | Japhet KOYAKOSSO ESSO | Tests de l'interface et du contrôleur, captures d'écran, rapport |
-| Les deux | Choix des onglets, vérification que toutes les fonctionnalités sont dans la fenêtre, exécution de tous les tests |
+| Les deux | Choix des pages et des couleurs, vérification que toutes les fonctionnalités sont dans la fenêtre, exécution de tous les tests |
 
 ## 7. Bilan
 
