@@ -19,7 +19,7 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import ttk, messagebox, filedialog, font
 
-from vue.edition import EditionTexte
+from vue.edition import EditionTexte, editer
 
 # Couleurs de l'interface
 FOND = "#f1f3f9"         # fond des pages
@@ -999,7 +999,7 @@ class VueGraphique:
         if not chemin:
             return
         try:
-            self.journal(f"Fichier créé : {self.ctrl.editerStatistiques(format, chemin)}", True)
+            self.journal(f"Fichier créé : {editer(format, self.ctrl.statistiques(), chemin)}", True)
         except OSError as e:
             self.journal(f"Impossible d'écrire le fichier : {e}", False)
 

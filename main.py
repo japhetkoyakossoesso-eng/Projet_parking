@@ -14,6 +14,7 @@ import sys
 
 from controleur.controleur_parking import ControleurParking
 from vue.vue_console import VueConsole
+from vue.edition import EditionTexte, editer
 
 
 def choisirClient(vue, ctrl):
@@ -184,7 +185,6 @@ def voirClients(vue, ctrl):
 
 def consulterStatistiques(vue, ctrl):
     """Affiche les statistiques du parking à l'écran."""
-    from vue.edition import EditionTexte
     vue.titre("Statistiques")
     vue.afficher(EditionTexte().contenu(ctrl.statistiques()))
 
@@ -197,7 +197,7 @@ def editerStatistiques(vue, ctrl):
     format, extension = [("texte", ".txt"), ("html", ".html"), ("image", ".svg")][choix - 1]
     chemin = vue.demanderTexte(f"Nom du fichier (sans extension) : ") + extension
     try:
-        vue.afficher(f"Fichier créé : {ctrl.editerStatistiques(format, chemin)}")
+        vue.afficher(f"Fichier créé : {editer(format, ctrl.statistiques(), chemin)}")
     except OSError as e:
         vue.afficher(f"Impossible d'écrire le fichier : {e}")
 

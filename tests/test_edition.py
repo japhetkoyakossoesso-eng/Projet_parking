@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from datetime import date
 
-from vue.edition import EditionTexte, EditionHTML, EditionImage
+from vue.edition import EditionTexte, EditionHTML, EditionImage, editer
 
 
 def statsExemple():
@@ -111,6 +111,33 @@ class TestEditionImage(ContexteEdition):
         chemin = os.path.join(self.dossier.name, "absent", "plan.svg")
         with self.assertRaises(OSError):
             EditionImage().editer(self.stats, chemin)
+
+
+class TestChoixDuFormat(ContexteEdition):
+    """La fonction editer(format, stats, chemin) choisit la bonne édition (dans la vue)."""
+
+    def test_editer_les_trois_formats(self):
+        """Chaque format crée son fichier."""
+        for format, nom in (("texte", "s.txt"), ("html", "s.html"), ("image", "s.svg")):
+            chemin = os.path.join(self.dossier.name, nom)
+            self.assertEqual(editer(format, self.stats, chemin), chemin)
+            self.assertTrue(os.path.getsize(chemin) > 0)
+
+    def test_editer_format_inconnu(self):
+        """Un format inconnu lève ValueError."""
+        with self.assertRaises(ValueError):
+            editer("pdf", self.stats, os.path.join(self.dossier.name, "s.pdf"))
+
+    def test_editer_avec_les_statistiques_du_controleur(self):
+        """Le dictionnaire du contrôleur convient aux éditions (même clés)."""
+        from controleur.controleur_parking import ControleurParking
+        from modele.parking import Parking
+        Parking._reinitialiser()
+        stats = ControleurParking().statistiques()
+        chemin = editer("html", stats, os.path.join(self.dossier.name, "s.html"))
+        with open(chemin, encoding="utf-8") as f:
+            self.assertIn("<table>", f.read())
+        Parking._reinitialiser()
 
 
 if __name__ == "__main__":

@@ -32,9 +32,9 @@ Le menu console reste disponible (`python3 main.py --console`). Les deux interfa
 | Dossier | Contenu |
 |---|---|
 | vue/ | vue_graphique.py : classe VueGraphique (la fenêtre, menu latéral et 5 pages) et BorneDialogue (l'écran de la borne pour un non abonné) |
-| controleur/ | Méthodes pour la fenêtre : plan(), seDesabonner(), historiqueClient(), nbPassagesPeriode(), estRegulier() |
+| controleur/ | Méthodes pour la fenêtre : plan(), seDesabonner(), historiqueClient(), nbPassagesPeriode(), estRegulier(). editerStatistiques() est retirée (voir section 5) |
 | main.py | Lance l'interface graphique par défaut, le menu console avec --console. Si Tkinter ou l'écran manque, on passe au menu console |
-| tests/ | test_vue_graphique.py (20 tests) et une nouvelle classe de tests dans test_controleur.py (10 tests) |
+| tests/ | test_vue_graphique.py (20 tests), une nouvelle classe de tests dans test_controleur.py (10 tests) et le choix du format dans test_edition.py |
 | docs/captures/ | Captures d'écran des pages et de la borne |
 
 La vue ne contient aucune règle métier. Elle lit ce que l'utilisateur saisit, appelle le contrôleur, puis affiche ce qu'il renvoie. Par exemple, pour savoir si une voiture peut entrer, la fenêtre appelle `ctrl.raisonRefus(client)` : elle ne regarde jamais elle-même les places du parking.
@@ -91,16 +91,17 @@ Les erreurs de saisie (champ vide, hauteur qui n'est pas un nombre, date invalid
 python3 -m unittest discover -s tests -v
 ```
 
-Résultat : 259 tests, OK. Les 20 tests de l'interface sont ignorés sur une machine sans Tkinter ou sans écran (ils sont marqués `skipUnless`).
+Résultat : 260 tests, OK. Les 20 tests de l'interface sont ignorés sur une machine sans Tkinter ou sans écran (ils sont marqués `skipUnless`).
 
 Pour tester la fenêtre sans cliquer, on remplit les champs par programme, on appelle la méthode du bouton (`vue.seGarer()`, `vue.sortir()`…) et on regarde ce qui est affiché. Les fenêtres qui attendent l'utilisateur (borne, choix de fichier, confirmation) sont remplacées par des `mock`.
 
 | Fichier | Ce qui est vérifié |
 |---|---|
 | test_vue_graphique.py | Navigation entre les pages, chiffres clés après une entrée, création d'un client (il devient le client sélectionné), hauteur invalide, entrée puis sortie avec le ticket et panneau mis à jour, borne annulée, abonnement et service, voiture au parking partenaire, sauvegarde puis chargement, trace de passage du client sélectionné (et changement de client), client régulier en orange, passages entre deux dates (cas normal, date invalide, dates inversées), modification d'une livraison, réalisation d'une maintenance, désabonnement, action sans client sélectionné, édition HTML |
+| test_edition.py | La fonction editer() : les trois formats, format inconnu (ValueError), édition à partir des statistiques du contrôleur. Les deux premiers tests étaient avant dans test_controleur.py |
 | test_controleur.py | historiqueClient (jamais venu, passage terminé, voiture encore garée, parking partenaire, pas de mélange entre clients), nbPassagesPeriode (aujourd'hui, période sans passage, dates inversées), estRegulier (seuil atteint, abonné exclu) |
 
-Les 229 tests des parties précédentes passent toujours.
+Les tests des parties précédentes passent toujours.
 
 ## 5. Modifications par rapport aux artefacts de modélisation
 
@@ -113,6 +114,16 @@ Les 229 tests des parties précédentes passent toujours.
 | ControleurParking.historiqueClient(client) | La trace de passage d'une voiture, à DreamPark et au parking partenaire, pour l'afficher sous le tableau des clients |
 | ControleurParking.nbPassagesPeriode(debut, fin) | Utilise Parking.nbPassages(debut, fin) de la Partie 3, qui n'était pas accessible depuis la vue. Lève ValueError si les dates sont inversées |
 | ControleurParking.estRegulier(client) | Pour mettre en évidence les clients à qui proposer un abonnement |
+
+### Correction du MVC pour les éditions
+
+En Partie 3, ControleurParking.editerStatistiques(format, chemin) importait les classes Edition depuis vue/ et écrivait le fichier. Le contrôleur dépendait donc de la vue, ce qui va contre le MVC. On a corrigé :
+
+- le contrôleur ne fait plus que préparer les chiffres avec statistiques() ;
+- c'est la vue qui choisit le format, avec la fonction editer(format, stats, chemin) de vue/edition.py (un dictionnaire EDITIONS relie chaque format à sa classe) ;
+- la console et la fenêtre appellent ctrl.statistiques() puis editer(...).
+
+Les dépendances vont maintenant toutes dans le même sens : vue → contrôleur → modèle. Aucun fichier de controleur/, modele/ ou persistance/ n'importe vue/.
 
 Aucune classe du modèle n'a changé : tout ce dont la fenêtre avait besoin existait déjà, il fallait seulement le rendre accessible par le contrôleur. Les messages renvoyés par le contrôleur sont les mêmes pour la console et pour la fenêtre.
 

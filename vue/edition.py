@@ -183,3 +183,23 @@ class EditionImage(Edition):
                       f'font-size="12">occupée</text>')
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">\n'
                 + "\n".join(formes) + "\n</svg>\n")
+
+
+# un format = une classe ; c'est ici, dans la vue, que l'on choisit laquelle utiliser
+EDITIONS = {"texte": EditionTexte, "html": EditionHTML, "image": EditionImage}
+
+
+def editer(format, stats, chemin):
+    """
+    Édite les statistiques dans un fichier, au format demandé.
+
+    :param format: "texte", "html" ou "image"
+    :param stats: le dictionnaire renvoyé par ControleurParking.statistiques()
+    :param chemin: chemin du fichier à créer
+    :return: le chemin du fichier écrit
+    :raises ValueError: si le format est inconnu
+    :raises OSError: si le fichier ne peut pas être écrit
+    """
+    if format not in EDITIONS:
+        raise ValueError(f"Format inconnu : {format}")
+    return EDITIONS[format]().editer(stats, chemin)

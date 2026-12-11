@@ -273,7 +273,8 @@ class ControleurParking:
         """
         Rassemble les statistiques du parking pour la vue.
 
-        :return: un dictionnaire (voir vue/edition.py pour les clés)
+        :return: un dictionnaire (voir vue/edition.py pour les clés). La vue
+            s'en sert pour afficher les chiffres ou les éditer dans un fichier.
         """
         p = self.parking
         return {
@@ -324,21 +325,6 @@ class ControleurParking:
     def estRegulier(self, client):
         """:return: vrai si on peut proposer un abonnement à ce client (bool)"""
         return client in self.parking.clientsReguliers(self.clients, self.SEUIL_REGULIER)
-
-    def editerStatistiques(self, format, chemin):
-        """
-        Édite les statistiques dans un fichier.
-
-        :param format: "texte", "html" ou "image"
-        :param chemin: chemin du fichier à créer
-        :return: le chemin du fichier écrit
-        :raises ValueError: si le format est inconnu
-        """
-        from vue.edition import EditionTexte, EditionHTML, EditionImage
-        editions = {"texte": EditionTexte, "html": EditionHTML, "image": EditionImage}
-        if format not in editions:
-            raise ValueError(f"Format inconnu : {format}")
-        return editions[format]().editer(self.statistiques(), chemin)
 
     # Affichage du parking
     def panneaux(self):

@@ -224,18 +224,6 @@ class TestControleurStatistiques(unittest.TestCase):
         self.ctrl.charger(chemin)
         self.assertEqual(self.ctrl.statistiques(), avant)
 
-    def test_editer_les_trois_formats(self):
-        """Chaque format crée son fichier."""
-        for format, nom in (("texte", "s.txt"), ("html", "s.html"), ("image", "s.svg")):
-            chemin = os.path.join(self.dossier.name, nom)
-            self.assertEqual(self.ctrl.editerStatistiques(format, chemin), chemin)
-            self.assertTrue(os.path.getsize(chemin) > 0)
-
-    def test_editer_format_inconnu(self):
-        """Un format inconnu lève ValueError."""
-        with self.assertRaises(ValueError):
-            self.ctrl.editerStatistiques("pdf", os.path.join(self.dossier.name, "s.pdf"))
-
 
 class TestControleurInterfaceGraphique(unittest.TestCase):
     """Méthodes ajoutées au contrôleur pour l'interface graphique (Partie 4)."""
