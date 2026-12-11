@@ -195,7 +195,7 @@ def editerStatistiques(vue, ctrl):
     vue.afficherListe(["Texte (.txt)", "Page web (.html)", "Plan du parking (.svg)"])
     choix = vue.demanderEntier("Format : ", 1, 3)
     format, extension = [("texte", ".txt"), ("html", ".html"), ("image", ".svg")][choix - 1]
-    chemin = vue.demanderTexte(f"Nom du fichier (sans extension) : ") + extension
+    chemin = vue.demanderTexte("Nom du fichier (sans extension) : ") + extension
     try:
         vue.afficher(f"Fichier créé : {editer(format, ctrl.statistiques(), chemin)}")
     except OSError as e:
@@ -232,6 +232,31 @@ def charger(vue, ctrl):
     vue.afficher(message)
 
 
+def modifierClient(vue, ctrl):
+    """Change le nom et l'adresse d'un client (Entrée garde l'ancienne valeur)."""
+    vue.titre("Modifier un client")
+    client = choisirClient(vue, ctrl)
+    if client is None:
+        return
+    nom = vue.demanderTexteOuDefaut("Nom", client.nom)
+    adresse = vue.demanderTexteOuDefaut("Adresse", client.adresse)
+    reussi, message = ctrl.modifierClient(client, nom, adresse)
+    vue.afficher(message)
+
+
+def supprimerClient(vue, ctrl):
+    """Supprime un client, après confirmation."""
+    vue.titre("Supprimer un client")
+    client = choisirClient(vue, ctrl)
+    if client is None:
+        return
+    if not vue.demanderOuiNon(f"Supprimer {client.nom} ?"):
+        vue.afficher("Suppression annulée.")
+        return
+    reussi, message = ctrl.supprimerClient(client)
+    vue.afficher(message)
+
+
 def mainConsole():
     """Lance l'application DreamPark en mode console."""
     vue = VueConsole()
@@ -250,6 +275,8 @@ def mainConsole():
         "11": editerStatistiques,
         "12": sauvegarder,
         "13": charger,
+        "14": modifierClient,
+        "15": supprimerClient,
     }
     while True:
         try:

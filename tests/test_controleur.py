@@ -293,5 +293,71 @@ class TestControleurInterfaceGraphique(unittest.TestCase):
         self.assertFalse(self.ctrl.estRegulier(self.client))
 
 
+class TestControleurModifierSupprimerClient(unittest.TestCase):
+    """Modifier ou supprimer un client (Partie 4)."""
+
+    def setUp(self):
+        Parking._reinitialiser()
+        self.ctrl = ControleurParking()
+        self.client = self.ctrl.nouveauClient("Alice", "Toulouse", "AB-123-CD", 1.80, 4.50)
+
+    def tearDown(self):
+        Parking._reinitialiser()
+
+    def entrerSortir(self):
+        _, message = self.ctrl.seGarer(self.client, 1)
+        self.ctrl.sortir(self.client, 1, message.replace("Ticket : ", ""))
+
+    def test_modifier_client(self):
+        reussi, _ = self.ctrl.modifierClient(self.client, "Alice Martin", "Albi")
+        self.assertTrue(reussi)
+        self.assertEqual((self.client.nom, self.client.adresse), ("Alice Martin", "Albi"))
+
+    def test_modifier_client_nom_vide(self):
+        reussi, _ = self.ctrl.modifierClient(self.client, "  ", "Albi")
+        self.assertFalse(reussi)
+        self.assertEqual(self.client.nom, "Alice")
+
+    def test_supprimer_client(self):
+        reussi, _ = self.ctrl.supprimerClient(self.client)
+        self.assertTrue(reussi)
+        self.assertEqual(self.ctrl.clients, [])
+
+    def test_supprimer_client_voiture_garee(self):
+        """Voiture encore dans le parking : on refuse."""
+        self.ctrl.seGarer(self.client, 1)
+        reussi, _ = self.ctrl.supprimerClient(self.client)
+        self.assertFalse(reussi)
+        self.assertIn(self.client, self.ctrl.clients)
+
+    def test_supprimer_client_services_en_attente(self):
+        self.ctrl.sAbonner(self.client, self.ctrl.abonnements[0])
+        self.ctrl.demanderService(self.client, "entretien")
+        reussi, _ = self.ctrl.supprimerClient(self.client)
+        self.assertFalse(reussi)
+
+    def test_supprimer_client_termine_son_abonnement(self):
+        self.ctrl.sAbonner(self.client, self.ctrl.abonnements[0])
+        self.ctrl.supprimerClient(self.client)
+        self.assertFalse(self.client.estAbonne)
+
+    def test_supprimer_client_garde_les_statistiques(self):
+        """Les passages du client supprimé comptent toujours."""
+        self.entrerSortir()
+        self.ctrl.supprimerClient(self.client)
+        self.assertEqual(self.ctrl.statistiques()["nbPassages"], 1)
+
+    def test_sauvegarde_apres_suppression(self):
+        """La sauvegarde garde l'historique de la voiture d'un client supprimé."""
+        self.entrerSortir()
+        self.ctrl.supprimerClient(self.client)
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = os.path.join(dossier, "parking.json")
+            self.assertTrue(self.ctrl.sauvegarder(chemin)[0])
+            self.assertTrue(self.ctrl.charger(chemin)[0])
+        self.assertEqual(self.ctrl.clients, [])
+        self.assertEqual(self.ctrl.statistiques()["nbPassages"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

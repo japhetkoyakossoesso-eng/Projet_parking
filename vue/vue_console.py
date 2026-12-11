@@ -38,6 +38,8 @@ class VueConsole:
         print("11. Éditer les statistiques")
         print("12. Sauvegarder le parking")
         print("13. Charger une sauvegarde")
+        print("14. Modifier un client")
+        print("15. Supprimer un client")
         print("0. Quitter")
         return input("Votre choix : ").strip()
 

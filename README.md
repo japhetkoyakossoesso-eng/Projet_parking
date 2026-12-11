@@ -124,16 +124,16 @@ La fenêtre a un menu sombre à gauche pour passer d'une page à l'autre, le cli
 | Page | Ce qu'on y fait |
 |---|---|
 | Parking | Les chiffres clés, les panneaux des accès 1 et 2 (places disponibles) et le plan des places : vert si libre, rouge si occupée, avec l'immatriculation de la voiture garée. En dessous, les voitures garées au parking partenaire |
-| Clients | Créer un client et sa voiture, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner. Les clients réguliers non abonnés sont en orange (on peut leur proposer un abonnement). En dessous, la trace de passage de la voiture du client sélectionné |
+| Clients | Créer un client et sa voiture, le modifier ou le supprimer, voir tous les clients (statut, où est la voiture, services en attente), s'abonner (Mensuel ou Pack garantie) et se désabonner. Les clients réguliers non abonnés sont en orange (on peut leur proposer un abonnement). En dessous, la trace de passage de la voiture du client sélectionné |
 | Entrée / sortie | Se garer par l'accès 1 ou 2 : la borne demande le mode de paiement et propose un abonnement, puis délivre le ticket. Reprendre sa voiture avec son ticket (sans ticket pour un super-abonné ou une voiture garée chez le partenaire) |
 | Services | Demander une maintenance, un entretien ou une livraison (date, heure, adresse), modifier la livraison en attente, réaliser les services en attente |
 | Statistiques | Consulter les statistiques (chiffres clés et graphiques), compter les passages entre deux dates, et les éditer en texte, en page HTML ou en plan SVG |
 
-Les boutons en bas du menu de gauche et le menu Fichier sauvegardent le parking (Ctrl+S, fichier daté dans `sauvegardes/`), « Sauvegarder sous... » et chargent une sauvegarde (Ctrl+O).
+Les boutons en bas du menu de gauche et le menu Fichier sauvegardent le parking (Ctrl+S, Cmd+S sur Mac, fichier daté dans `sauvegardes/`), « Sauvegarder sous... » et chargent une sauvegarde (Ctrl+O).
 
 ### Menu console
 
-Le menu console propose les mêmes fonctionnalités : créer un client, se garer, s'abonner, reprendre sa voiture, demander, modifier et réaliser des services, voir l'état du parking et les clients, consulter et éditer les statistiques, sauvegarder et charger le parking.
+Le menu console propose les mêmes fonctionnalités : créer, modifier ou supprimer un client, se garer, s'abonner, reprendre sa voiture, demander, modifier et réaliser des services, voir l'état du parking et les clients, consulter et éditer les statistiques, sauvegarder et charger le parking.
 
 Pack garantie : quand DreamPark n'a pas de place pour la voiture d'un super-abonné, elle est garée dans le parking partenaire (classe `ParkingPartenaire`). Il est simulé comme un parking sans limite de places : il ne gère ni les places ni leur numéro, il accepte toujours la voiture et garde la trace des passages.
 
@@ -216,7 +216,10 @@ Projet_parking/
 ├── vue/                   # affichage console puis interface tkinter
 │   ├── __init__.py
 │   ├── vue_console.py     # VueConsole : menus et saisies au clavier
-│   ├── vue_graphique.py   # VueGraphique (fenêtre Tkinter) et BorneDialogue
+│   ├── vue_graphique.py   # VueGraphique : la fenêtre Tkinter et ses 5 pages
+│   ├── theme.py           # couleurs, police et thème ttk de la fenêtre
+│   ├── dessins.py         # plan du parking et graphiques (Canvas)
+│   ├── borne.py           # BorneDialogue : la fenêtre de la borne à tickets
 │   └── edition.py         # éditions des statistiques : texte, HTML, image SVG
 ├── controleur/            # lien entre la vue et le modèle
 │   ├── __init__.py

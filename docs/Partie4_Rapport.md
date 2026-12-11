@@ -31,11 +31,11 @@ Le menu console reste disponible (`python3 main.py --console`). Les deux interfa
 
 | Dossier | Contenu |
 |---|---|
-| vue/ | vue_graphique.py : classe VueGraphique (la fenêtre, menu latéral et 5 pages) et BorneDialogue (l'écran de la borne pour un non abonné) |
-| controleur/ | Méthodes pour la fenêtre : plan(), seDesabonner(), historiqueClient(), nbPassagesPeriode(), estRegulier(). editerStatistiques() est retirée (voir section 5) |
-| main.py | Lance l'interface graphique par défaut, le menu console avec --console. Si Tkinter ou l'écran manque, on passe au menu console |
-| tests/ | test_vue_graphique.py (20 tests), une nouvelle classe de tests dans test_controleur.py (10 tests) et le choix du format dans test_edition.py |
-| docs/captures/ | Captures d'écran des pages et de la borne |
+| vue/ | vue_graphique.py : classe VueGraphique (la fenêtre, menu latéral et 5 pages). Pour qu'il reste lisible, le reste est à part : theme.py (couleurs, police, thème ttk), dessins.py (plan du parking et graphiques), borne.py (BorneDialogue, l'écran de la borne pour un non abonné) |
+| controleur/ | Méthodes pour la fenêtre : plan(), seDesabonner(), historiqueClient(), nbPassagesPeriode(), estRegulier(), modifierClient(), supprimerClient(). editerStatistiques() est retirée (voir section 5) |
+| main.py | Lance l'interface graphique par défaut, le menu console avec --console. Si Tkinter ou l'écran manque, on passe au menu console. Deux nouveaux choix : 14 Modifier un client, 15 Supprimer un client |
+| tests/ | test_vue_graphique.py (24 tests), deux nouvelles classes de tests dans test_controleur.py (18 tests) et le choix du format dans test_edition.py |
+| docs/ | Captures d'écran des pages et de la borne (captures/), diagramme de classes des Parties 3 et 4 (diagramme_partie4.png) |
 
 La vue ne contient aucune règle métier. Elle lit ce que l'utilisateur saisit, appelle le contrôleur, puis affiche ce qu'il renvoie. Par exemple, pour savoir si une voiture peut entrer, la fenêtre appelle `ctrl.raisonRefus(client)` : elle ne regarde jamais elle-même les places du parking.
 
@@ -62,14 +62,14 @@ Les dessins (plan, voitures, graphiques) sont faits sur des `Canvas`, avec des r
 | Page | Ce qu'on y fait |
 |---|---|
 | Parking | Les chiffres clés, les deux panneaux lumineux des accès, et le plan : une rangée par niveau avec son allée, une case par place avec ses dimensions. Une place libre est verte ; une place occupée est rouge, avec une petite voiture dessinée et sa plaque. En dessous, les voitures du parking partenaire |
-| Clients | Formulaire de création d'un client, choix de la formule, boutons S'abonner et Se désabonner. Le tableau des clients donne leur statut, où est leur voiture et leurs services en attente ; un client régulier non abonné est écrit en orange. Le second tableau donne tous les passages de la voiture du client sélectionné |
+| Clients | Formulaire de création d'un client, choix de la formule, boutons S'abonner et Se désabonner. Sous le tableau, Modifier le client (nom et adresse) et Supprimer le client (avec confirmation). Le tableau des clients donne leur statut, où est leur voiture et leurs services en attente ; un client régulier non abonné est écrit en orange. Le second tableau donne tous les passages de la voiture du client sélectionné |
 | Entrée / sortie | Se garer : on choisit l'accès avec deux gros boutons, puis la borne s'ouvre ; le ticket délivré s'affiche comme un vrai ticket jaune. Reprendre ma voiture : choix de l'accès et ticket, prérempli avec le dernier ticket délivré |
 | Services | Maintenance, entretien ou livraison (date, heure, adresse). Les champs de livraison ne s'activent que si on choisit la livraison. Liste des services en attente et bouton pour les réaliser |
 | Statistiques | Les chiffres clés, le nombre de passages entre deux dates, un graphique en barres des passages par jour, un autre des services demandés, le rapport complet de la Partie 3 et les trois boutons d'édition (texte, HTML, SVG) |
 
 La borne est une petite fenêtre séparée : bandeau sombre avec le numéro de l'accès, textes fournis par le contrôleur, mode de paiement et abonnement proposé.
 
-Les boutons Sauvegarder et Charger sont en bas du menu de gauche. Le menu Fichier propose aussi Sauvegarder (Ctrl+S, fichier daté dans `sauvegardes/`), Sauvegarder sous..., Charger une sauvegarde (Ctrl+O, avec une confirmation car le parking en cours est remplacé) et Quitter.
+Les boutons Sauvegarder et Charger sont en bas du menu de gauche. Le menu Fichier propose aussi Sauvegarder (Ctrl+S, ou Cmd+S sur Mac, fichier daté dans `sauvegardes/`), Sauvegarder sous..., Charger une sauvegarde (Ctrl+O ou Cmd+O, avec une confirmation car le parking en cours est remplacé) et Quitter.
 
 ![Page Parking](captures/parking.png){width=100%}
 
@@ -91,15 +91,15 @@ Les erreurs de saisie (champ vide, hauteur qui n'est pas un nombre, date invalid
 python3 -m unittest discover -s tests -v
 ```
 
-Résultat : 260 tests, OK. Les 20 tests de l'interface sont ignorés sur une machine sans Tkinter ou sans écran (ils sont marqués `skipUnless`).
+Résultat : 272 tests, OK. Les 24 tests de l'interface sont ignorés sur une machine sans Tkinter ou sans écran (ils sont marqués `skipUnless`).
 
 Pour tester la fenêtre sans cliquer, on remplit les champs par programme, on appelle la méthode du bouton (`vue.seGarer()`, `vue.sortir()`…) et on regarde ce qui est affiché. Les fenêtres qui attendent l'utilisateur (borne, choix de fichier, confirmation) sont remplacées par des `mock`.
 
 | Fichier | Ce qui est vérifié |
 |---|---|
-| test_vue_graphique.py | Navigation entre les pages, chiffres clés après une entrée, création d'un client (il devient le client sélectionné), hauteur invalide, entrée puis sortie avec le ticket et panneau mis à jour, borne annulée, abonnement et service, voiture au parking partenaire, sauvegarde puis chargement, trace de passage du client sélectionné (et changement de client), client régulier en orange, passages entre deux dates (cas normal, date invalide, dates inversées), modification d'une livraison, réalisation d'une maintenance, désabonnement, action sans client sélectionné, édition HTML |
+| test_vue_graphique.py | Navigation entre les pages, chiffres clés après une entrée, création d'un client (il devient le client sélectionné), hauteur invalide, entrée puis sortie avec le ticket et panneau mis à jour, borne annulée, abonnement et service, voiture au parking partenaire, sauvegarde puis chargement, trace de passage du client sélectionné (et changement de client), client régulier en orange, passages entre deux dates (cas normal, date invalide, dates inversées), modification d'une livraison, réalisation d'une maintenance, désabonnement, action sans client sélectionné, édition HTML, modifier un client (et annuler), supprimer un client (et refus si sa voiture est garée) |
 | test_edition.py | La fonction editer() : les trois formats, format inconnu (ValueError), édition à partir des statistiques du contrôleur. Les deux premiers tests étaient avant dans test_controleur.py |
-| test_controleur.py | historiqueClient (jamais venu, passage terminé, voiture encore garée, parking partenaire, pas de mélange entre clients), nbPassagesPeriode (aujourd'hui, période sans passage, dates inversées), estRegulier (seuil atteint, abonné exclu) |
+| test_controleur.py | historiqueClient (jamais venu, passage terminé, voiture encore garée, parking partenaire, pas de mélange entre clients), nbPassagesPeriode (aujourd'hui, période sans passage, dates inversées), estRegulier (seuil atteint, abonné exclu), modifierClient (cas normal, nom vide), supprimerClient (cas normal, voiture garée, services en attente, abonnement terminé, statistiques et sauvegarde conservées) |
 
 Les tests des parties précédentes passent toujours.
 
@@ -114,6 +114,12 @@ Les tests des parties précédentes passent toujours.
 | ControleurParking.historiqueClient(client) | La trace de passage d'une voiture, à DreamPark et au parking partenaire, pour l'afficher sous le tableau des clients |
 | ControleurParking.nbPassagesPeriode(debut, fin) | Utilise Parking.nbPassages(debut, fin) de la Partie 3, qui n'était pas accessible depuis la vue. Lève ValueError si les dates sont inversées |
 | ControleurParking.estRegulier(client) | Pour mettre en évidence les clients à qui proposer un abonnement |
+| ControleurParking.modifierClient(client, nom, adresse) | Corriger une faute de frappe ou un déménagement. La voiture ne change pas : son immatriculation sert de trace de passage |
+| ControleurParking.supprimerClient(client) | Refusé si la voiture est encore prise en charge ou s'il reste des services en attente. Les anciens passages restent dans l'historique, donc dans les statistiques et la sauvegarde |
+
+Le diagramme ci-dessous reprend les classes utilisées en Parties 3 et 4 (seules les méthodes utiles à la lecture sont indiquées). En bleu, ce qui a été ajouté en Partie 3 ; en vert, en Partie 4.
+
+![Diagramme de classes des Parties 3 et 4](diagramme_partie4.png){width=100%}
 
 ### Correction du MVC pour les éditions
 
@@ -133,8 +139,8 @@ On a continué d'alterner les rôles (P1 : Japhet modèle, P2 : Mohamed modèle,
 
 | Membre | Travail |
 |---|---|
-| Ayachi Mohamed Ramzi | Interface graphique (vue_graphique.py : pages, thème, plan et graphiques), méthodes ajoutées au contrôleur, main.py |
-| Japhet KOYAKOSSO ESSO | Tests de l'interface et du contrôleur, captures d'écran, rapport |
+| Ayachi Mohamed Ramzi | Interface graphique (vue_graphique.py, theme.py, dessins.py, borne.py : pages, thème, plan et graphiques), méthodes ajoutées au contrôleur, main.py |
+| Japhet KOYAKOSSO ESSO | Tests de l'interface et du contrôleur, captures d'écran, diagramme de classes, rapport |
 | Les deux | Choix des pages et des couleurs, vérification que toutes les fonctionnalités sont dans la fenêtre, exécution de tous les tests |
 
 ## 7. Bilan

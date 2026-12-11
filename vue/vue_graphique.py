@@ -10,37 +10,22 @@ Organisation de la fenêtre :
 - au centre, la page choisie, découpée en cartes blanches ;
 - en bas, le journal des messages renvoyés par le contrôleur.
 
-On utilise seulement Tkinter et le thème ttk « clam », que l'on recolore :
-pas de bibliothèque à installer.
+On utilise seulement Tkinter, rien à installer. Pour garder ce fichier lisible :
+- vue/theme.py : couleurs, police et thème ttk « clam » recoloré ;
+- vue/dessins.py : le plan du parking et les graphiques (Canvas) ;
+- vue/borne.py : la fenêtre de la borne à tickets.
 """
 
 import os
 import tkinter as tk
 from datetime import datetime
-from tkinter import ttk, messagebox, filedialog, font
+from tkinter import ttk, messagebox, filedialog, simpledialog
 
+from vue.borne import BorneDialogue
+from vue.dessins import dessinerPlan, dessinerBarres
 from vue.edition import EditionTexte, editer
-
-# Couleurs de l'interface
-FOND = "#f1f3f9"         # fond des pages
-CARTE = "#ffffff"        # fond des cartes
-BORD = "#e3e6ef"         # bordure des cartes
-MENU = "#141a33"         # menu de gauche
-MENU_SURVOL = "#232b52"
-ACCENT = "#5b5bd6"       # couleur principale (boutons, page active)
-ACCENT_FONCE = "#4646b8"
-TEXTE = "#1d2135"
-GRIS = "#6b7285"
-ROUGE = "#dc2626"
-ORANGE = "#ea580c"
-JAUNE = "#f5b300"
-
-# Couleurs du plan du parking
-LIBRE = "#10b981"
-LIBRE_FOND = "#e8faf2"
-OCCUPEE = "#ef4444"
-OCCUPEE_FOND = "#fdeeee"
-ROUTE = "#3a3f55"
+from vue.theme import (appliquerTheme, choisirPolice, FOND, CARTE, BORD, MENU, MENU_SURVOL,
+                       ACCENT, TEXTE, GRIS, ROUGE, ORANGE, JAUNE, LIBRE)
 
 PAGES = ["Parking", "Clients", "Entrée / sortie", "Services", "Statistiques"]
 ICONES = {"Parking": "▦", "Clients": "◉", "Entrée / sortie": "⇄",
@@ -52,23 +37,6 @@ SOUS_TITRES = {
     "Services": "Maintenance, entretien et livraison.",
     "Statistiques": "Fréquentation du parking et éditions.",
 }
-
-
-def choisirPolice(racine):
-    """:return: une police moderne disponible sur la machine (str)"""
-    disponibles = set(font.families(racine))
-    for nom in ("SF Pro Text", "Helvetica Neue", "Segoe UI", "Inter", "Ubuntu", "DejaVu Sans"):
-        if nom in disponibles:
-            return nom
-    return "TkDefaultFont"
-
-
-def rectangleArrondi(canvas, x1, y1, x2, y2, rayon=12, **options):
-    """Dessine un rectangle aux coins arrondis (un polygone lissé) sur le canvas."""
-    r = rayon
-    points = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
-              x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
-    return canvas.create_polygon(points, smooth=True, **options)
 
 
 class VueGraphique:
@@ -92,7 +60,7 @@ class VueGraphique:
         self.tickets = {}
 
         self.police = choisirPolice(self.racine)
-        self.__creerStyle()
+        appliquerTheme(self.racine, self.police)
         self.__creerMenu()
         self.__creerMenuLateral()
 
@@ -125,47 +93,7 @@ class VueGraphique:
         """Affiche la fenêtre et attend les actions de l'utilisateur."""
         self.racine.mainloop()
 
-    # Style
-
-    def __creerStyle(self):
-        """Recolore le thème clam de ttk avec les couleurs de DreamPark."""
-        p = self.police
-        style = ttk.Style(self.racine)
-        style.theme_use("clam")
-        style.configure(".", background=CARTE, foreground=TEXTE, font=(p, 11),
-                        bordercolor=BORD, lightcolor=CARTE, darkcolor=CARTE)
-        style.configure("TFrame", background=CARTE)
-        style.configure("TLabel", background=CARTE, foreground=TEXTE)
-        style.configure("Gris.TLabel", foreground=GRIS, font=(p, 10))
-        style.configure("TRadiobutton", background=CARTE, indicatorcolor=CARTE)
-        style.map("TRadiobutton", indicatorcolor=[("selected", ACCENT)],
-                  background=[("active", CARTE)])
-
-        style.configure("TEntry", fieldbackground="#f7f8fc", padding=6, bordercolor=BORD)
-        style.map("TEntry", bordercolor=[("focus", ACCENT)], lightcolor=[("focus", ACCENT)])
-        style.configure("TSpinbox", fieldbackground="#f7f8fc", padding=5, arrowsize=12)
-        style.configure("TCombobox", fieldbackground="#f7f8fc", padding=5, arrowsize=14)
-        style.map("TCombobox", fieldbackground=[("readonly", "#f7f8fc")],
-                  selectbackground=[("readonly", "#f7f8fc")],
-                  selectforeground=[("readonly", TEXTE)])
-
-        # boutons : un bouton principal (violet) et un bouton secondaire (clair)
-        style.configure("Accent.TButton", background=ACCENT, foreground="white",
-                        font=(p, 11, "bold"), padding=(14, 9), borderwidth=0)
-        style.map("Accent.TButton", background=[("pressed", ACCENT_FONCE), ("active", ACCENT_FONCE)])
-        style.configure("TButton", background="#eceefa", foreground=ACCENT,
-                        font=(p, 11), padding=(12, 8), borderwidth=0)
-        style.map("TButton", background=[("pressed", "#dcdff5"), ("active", "#dcdff5")])
-
-        # tableaux
-        style.configure("Treeview", background=CARTE, fieldbackground=CARTE, rowheight=30,
-                        font=(p, 11), borderwidth=0)
-        style.configure("Treeview.Heading", background="#f4f5fb", foreground=GRIS,
-                        font=(p, 10, "bold"), padding=6, borderwidth=0)
-        style.map("Treeview", background=[("selected", "#e6e6fb")],
-                  foreground=[("selected", TEXTE)])
-        style.configure("Vertical.TScrollbar", background="#e9ebf3", troughcolor=CARTE,
-                        borderwidth=0, arrowsize=12)
+    # Petits éléments réutilisés
 
     def __carte(self, parent, titre=None, sousTitre=None):
         """
@@ -208,17 +136,20 @@ class VueGraphique:
     def __creerMenu(self):
         """Menu Fichier : sauvegarde, chargement, quitter."""
         barre = tk.Menu(self.racine)
+        # sur Mac, les raccourcis utilisent la touche Cmd au lieu de Ctrl
+        surMac = self.racine.tk.call("tk", "windowingsystem") == "aqua"
+        touche, nomTouche = ("Command", "Cmd") if surMac else ("Control", "Ctrl")
         fichier = tk.Menu(barre, tearoff=False)
-        fichier.add_command(label="Sauvegarder", accelerator="Ctrl+S", command=self.sauvegarder)
+        fichier.add_command(label="Sauvegarder", accelerator=f"{nomTouche}+S", command=self.sauvegarder)
         fichier.add_command(label="Sauvegarder sous...", command=self.sauvegarderSous)
-        fichier.add_command(label="Charger une sauvegarde...", accelerator="Ctrl+O",
+        fichier.add_command(label="Charger une sauvegarde...", accelerator=f"{nomTouche}+O",
                             command=self.charger)
         fichier.add_separator()
         fichier.add_command(label="Quitter", command=self.racine.destroy)
         barre.add_cascade(label="Fichier", menu=fichier)
         self.racine.config(menu=barre)
-        self.racine.bind("<Control-s>", lambda e: self.sauvegarder())
-        self.racine.bind("<Control-o>", lambda e: self.charger())
+        self.racine.bind(f"<{touche}-s>", lambda e: self.sauvegarder())
+        self.racine.bind(f"<{touche}-o>", lambda e: self.charger())
 
     def __creerMenuLateral(self):
         """Le menu sombre de gauche : logo, une entrée par page, sauvegarde."""
@@ -329,7 +260,7 @@ class VueGraphique:
 
         self.plan = tk.Canvas(plan, bg=CARTE, highlightthickness=0, height=200)
         self.plan.pack(fill="both", expand=True)
-        self.plan.bind("<Configure>", lambda e: self.__dessinerPlan())
+        self.plan.bind("<Configure>", lambda e: dessinerPlan(self.plan, self.ctrl.plan(), self.police))
 
     def __creerPageClients(self, page):
         """Création de clients, liste des clients, abonnements et passages."""
@@ -375,7 +306,7 @@ class VueGraphique:
                                                 "client régulier, à qui proposer un abonnement.")
         liste.bord.pack(fill="both", expand=True)
         self.tableClients = ttk.Treeview(liste, columns=("nom", "immat", "statut", "lieu", "services"),
-                                         show="headings", height=7)
+                                         show="headings", height=5)
         for col, titre, largeur in [("nom", "Nom", 110), ("immat", "Plaque", 100),
                                     ("statut", "Statut", 160), ("lieu", "Voiture", 135),
                                     ("services", "Services", 70)]:
@@ -385,6 +316,10 @@ class VueGraphique:
         self.tableClients.tag_configure("regulier", foreground=ORANGE)
         self.tableClients.tag_configure("pair", background="#fafbfe")
         self.tableClients.bind("<<TreeviewSelect>>", self.__selectionnerDepuisTable)
+        boutons = ttk.Frame(liste)
+        boutons.pack(side="bottom", fill="x", pady=(8, 0), before=self.tableClients)
+        ttk.Button(boutons, text="✎ Modifier le client", command=self.modifierClient).pack(side="left")
+        ttk.Button(boutons, text="✕ Supprimer le client", command=self.supprimerClient).pack(side="left", padx=6)
 
         # trace de passage de la voiture du client sélectionné
         histo = self.__carte(droite, "Passages de la voiture", "Toutes les venues du client sélectionné.")
@@ -655,7 +590,7 @@ class VueGraphique:
         # panneaux, plan et chiffres clés
         for label, texte in zip(self.panneaux, self.ctrl.panneaux()):
             label.config(text=texte)
-        self.__dessinerPlan()
+        dessinerPlan(self.plan, self.ctrl.plan(), self.police)
         partenaire = self.ctrl.voituresPartenaire()
         self.labelPartenaire.config(
             text=f"{len(partenaire)} voiture(s) garée(s)" + (f" : {', '.join(partenaire)}" if partenaire
@@ -712,97 +647,13 @@ class VueGraphique:
             return f"{nom} le {jour} à {service.heure}h : {service.adresse}"
         return f"{nom} (demande du {service.dateDemande:%d/%m/%Y à %H:%M})"
 
-    def __dessinerVoiture(self, c, x, y, largeur, couleur):
-        """Petite voiture vue de côté, centrée en x, posée sur la ligne y."""
-        l = min(largeur * 0.55, 70)
-        rectangleArrondi(c, x - l / 2, y - 14, x + l / 2, y, rayon=6, fill=couleur, outline="")
-        rectangleArrondi(c, x - l / 4, y - 24, x + l / 4, y - 10, rayon=6, fill=couleur, outline="")
-        c.create_rectangle(x - l / 4 + 4, y - 21, x + l / 4 - 4, y - 14, fill="#ffd1d1", outline="")
-        for roue in (x - l / 3, x + l / 3):
-            c.create_oval(roue - 6, y - 6, roue + 6, y + 6, fill="#2b2f45", outline="white", width=2)
-
-    def __dessinerPlan(self):
-        """Dessine une rangée de places par niveau, avec une allée devant."""
-        c = self.plan
-        c.delete("all")
-        niveaux = {}
-        for place in self.ctrl.plan():
-            niveaux.setdefault(place["niveau"], []).append(place)
-        if not niveaux:
-            return
-        largeurDispo = max(c.winfo_width(), 500)
-        hauteurDispo = max(c.winfo_height(), 200)
-        nbColonnes = max(len(p) for p in niveaux.values())
-        gauche, marge, allee, espace = 80, 12, 22, 12
-        largeur = min(170, (largeurDispo - gauche - 10 - marge * nbColonnes) // nbColonnes)
-        # les places rétrécissent si la fenêtre est petite
-        hauteur = (hauteurDispo - len(niveaux) * (8 + allee + espace)) // len(niveaux)
-        hauteur = max(70, min(110, hauteur))
-        p = self.police
-        for ligne, (niveau, places) in enumerate(niveaux.items()):
-            y = 4 + ligne * (hauteur + 8 + allee + espace)
-            # pastille avec la lettre du niveau
-            c.create_oval(14, y + hauteur / 2 - 22, 58, y + hauteur / 2 + 22, fill="#eceefa", outline="")
-            c.create_text(36, y + hauteur / 2, text=niveau, fill=ACCENT, font=(p, 18, "bold"))
-            for colonne, place in enumerate(places):
-                x = gauche + colonne * (largeur + marge)
-                libre = place["estLibre"]
-                couleur = LIBRE if libre else OCCUPEE
-                rectangleArrondi(c, x, y, x + largeur, y + hauteur, rayon=14,
-                                 fill=LIBRE_FOND if libre else OCCUPEE_FOND, outline=couleur, width=2)
-                c.create_text(x + 12, y + 16, text=place["idPlace"], anchor="w", fill=TEXTE,
-                              font=(p, 13, "bold"))
-                c.create_text(x + largeur - 10, y + 16, anchor="e", fill=GRIS, font=(p, 9),
-                              text=f"{place['longueur']:.1f}×{place['hauteur']:.1f} m")
-                milieu = x + largeur / 2
-                if libre:
-                    c.create_text(milieu, y + hauteur / 2 + 8, text="LIBRE", fill=LIBRE,
-                                  font=(p, 13, "bold"))
-                else:
-                    self.__dessinerVoiture(c, milieu, y + hauteur - 24, largeur, OCCUPEE)
-                    c.create_text(milieu, y + hauteur - 9, text=place["immat"], fill=TEXTE,
-                                  font=("Courier", 10, "bold"))
-            # l'allée devant les places, avec ses pointillés jaunes
-            yAllee = y + hauteur + 8
-            fin = gauche + len(places) * (largeur + marge) - marge
-            c.create_rectangle(gauche, yAllee, fin, yAllee + allee, fill=ROUTE, outline="")
-            c.create_line(gauche + 10, yAllee + allee / 2, fin - 10, yAllee + allee / 2,
-                          fill="#f5d76e", dash=(10, 8), width=2)
-
-    def __dessinerBarres(self, c, valeurs, couleurs):
-        """
-        Petit diagramme en barres sur un canvas.
-
-        :param valeurs: liste de (étiquette, nombre)
-        :param couleurs: une couleur par barre (on recommence au début s'il en manque)
-        """
-        c.delete("all")
-        largeurDispo, hauteurDispo = max(c.winfo_width(), 200), max(c.winfo_height(), 160)
-        if not valeurs or max(v for _, v in valeurs) == 0:
-            c.create_text(largeurDispo / 2, hauteurDispo / 2, text="Pas encore de données",
-                          fill=GRIS, font=(self.police, 11))
-            return
-        haut, bas = 22, 30
-        maximum = max(v for _, v in valeurs)
-        pas = largeurDispo / len(valeurs)
-        epaisseur = min(48, pas * 0.6)
-        y = hauteurDispo - bas
-        for i, (etiquette, valeur) in enumerate(valeurs):
-            x = pas * i + pas / 2
-            h = max((hauteurDispo - haut - bas) * valeur / maximum, 8)
-            c.create_rectangle(x - epaisseur / 2, y - h, x + epaisseur / 2, y,
-                               fill=couleurs[i % len(couleurs)], outline="")
-            c.create_text(x, y - h - 10, text=str(valeur), fill=TEXTE, font=(self.police, 10, "bold"))
-            c.create_text(x, y + 14, text=etiquette, fill=GRIS, font=(self.police, 9))
-        c.create_line(0, y, largeurDispo, y, fill=BORD)
-
     def __dessinerGraphiques(self, stats=None):
         """Redessine les deux graphiques de la page Statistiques."""
         stats = stats or self.ctrl.statistiques()
         jours = list(stats["passagesParJour"].items())[-7:]  # les 7 derniers jours avec des passages
-        self.__dessinerBarres(self.graphJours, [(f"{j:%d/%m}", n) for j, n in jours], [ACCENT])
+        dessinerBarres(self.graphJours, [(f"{j:%d/%m}", n) for j, n in jours], [ACCENT], self.police)
         demandes = stats["activiteParService"]
-        self.__dessinerBarres(self.graphServices, list(demandes.items()), [LIBRE, JAUNE, ORANGE])
+        dessinerBarres(self.graphServices, list(demandes.items()), [LIBRE, JAUNE, ORANGE], self.police)
 
     def __selectionnerDepuisTable(self, event=None):
         """Un clic dans le tableau des clients change le client sélectionné."""
@@ -844,6 +695,38 @@ class VueGraphique:
         self.choixClient.current(len(self.ctrl.clients) - 1)
         self.rafraichir()
         self.journal(f"Client {client.nom} créé.", True)
+
+    def modifierClient(self):
+        """Change le nom et l'adresse du client sélectionné (deux petites fenêtres de saisie)."""
+        client = self.__exigerClient()
+        if client is None:
+            return
+        nom = simpledialog.askstring("Modifier le client", "Nom :", initialvalue=client.nom,
+                                     parent=self.racine)
+        if nom is None:
+            return
+        adresse = simpledialog.askstring("Modifier le client", "Adresse :", initialvalue=client.adresse,
+                                         parent=self.racine)
+        if adresse is None:
+            return
+        reussi, message = self.ctrl.modifierClient(client, nom, adresse)
+        self.journal(message, reussi)
+        self.rafraichir()
+
+    def supprimerClient(self):
+        """Supprime le client sélectionné, après confirmation."""
+        client = self.__exigerClient()
+        if client is None:
+            return
+        if not messagebox.askyesno("Supprimer le client",
+                                   f"Supprimer {client.nom} ? Ses anciens passages restent "
+                                   "dans les statistiques."):
+            return
+        reussi, message = self.ctrl.supprimerClient(client)
+        self.journal(message, reussi)
+        if reussi:
+            self.choixClient.set("")
+        self.rafraichir()
 
     def sAbonner(self):
         """Abonne le client sélectionné à la formule choisie."""
@@ -1048,65 +931,3 @@ class VueGraphique:
             self.labelTicket.config(text="aucun")
             self.choixClient.set("")
         self.rafraichir()
-
-
-class BorneDialogue:
-    """
-    Fenêtre de la borne pour un client non abonné : mode de paiement et
-    abonnement proposé, avant la délivrance du ticket.
-    """
-
-    def __init__(self, parent, textes, abonnements, numAcces=1):
-        """
-        :param textes: ce que la borne affiche (list de str, fournie par le contrôleur)
-        :param abonnements: les formules proposées (list d'Abonnement)
-        :param numAcces: numéro de l'accès, écrit en haut de la borne
-        """
-        self.resultat = None
-        self.abonnements = abonnements
-        police = choisirPolice(parent)
-        self.fenetre = tk.Toplevel(parent, bg=MENU)
-        self.fenetre.title("Borne à tickets")
-        self.fenetre.transient(parent)
-        self.fenetre.resizable(False, False)
-
-        # l'écran de la borne : un bandeau sombre puis une carte blanche
-        tk.Label(self.fenetre, text=f"BORNE À TICKETS · ACCÈS {numAcces}", bg=MENU, fg="#7d84a8",
-                 font=(police, 10, "bold")).pack(anchor="w", padx=20, pady=(16, 0))
-        tk.Label(self.fenetre, text="Bienvenue à DreamPark", bg=MENU, fg="white",
-                 font=(police, 18, "bold")).pack(anchor="w", padx=20, pady=(0, 12))
-        cadre = ttk.Frame(self.fenetre, padding=18)
-        cadre.pack(fill="both", expand=True, padx=14, pady=(0, 14))
-        for texte in textes:
-            ttk.Label(cadre, text=texte, wraplength=400, style="Gris.TLabel").pack(anchor="w", pady=2)
-
-        ttk.Label(cadre, text="Mode de paiement", font=(police, 12, "bold")).pack(anchor="w", pady=(12, 4))
-        self.varPaiement = tk.StringVar(value="CB")
-        ttk.Radiobutton(cadre, text="Carte bancaire", value="CB", variable=self.varPaiement).pack(anchor="w")
-        ttk.Radiobutton(cadre, text="Espèces", value="espèces", variable=self.varPaiement).pack(anchor="w")
-
-        ttk.Label(cadre, text="Prendre un abonnement ?", font=(police, 12, "bold")).pack(anchor="w", pady=(12, 4))
-        self.choix = ttk.Combobox(cadre, state="readonly", width=36, values=
-                                  ["Non merci"] + [f"{ab.libelle} ({ab.prix} €)" for ab in abonnements])
-        self.choix.current(0)
-        self.choix.pack(anchor="w", fill="x")
-
-        boutons = ttk.Frame(cadre)
-        boutons.pack(fill="x", pady=(16, 0))
-        ttk.Button(boutons, text="Annuler", command=self.fenetre.destroy).pack(side="right")
-        ttk.Button(boutons, text="Valider et prendre le ticket", style="Accent.TButton",
-                   command=self.valider).pack(side="right", padx=8)
-
-        self.fenetre.update_idletasks()
-        x = parent.winfo_rootx() + (parent.winfo_width() - self.fenetre.winfo_width()) // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - self.fenetre.winfo_height()) // 3
-        self.fenetre.geometry(f"+{max(x, 0)}+{max(y, 0)}")
-        self.fenetre.grab_set()
-        parent.wait_window(self.fenetre)
-
-    def valider(self):
-        """Retient les réponses du client et ferme la borne."""
-        indice = self.choix.current()
-        abonnement = self.abonnements[indice - 1] if indice > 0 else None
-        self.resultat = (self.varPaiement.get(), abonnement)
-        self.fenetre.destroy()

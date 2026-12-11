@@ -211,5 +211,35 @@ class TestVueGraphique(unittest.TestCase):
         self.assertEqual(self.vue.badgeStatut.cget("text"), "non abonné")
 
 
+    def test_modifier_client(self):
+        client = self.creerClient()
+        with mock.patch("vue.vue_graphique.simpledialog.askstring", side_effect=["Alice Martin", "Albi"]):
+            self.vue.modifierClient()
+        self.assertEqual(client.nom, "Alice Martin")
+        self.assertEqual(self.vue.tableClients.item("0")["values"][0], "Alice Martin")
+
+    def test_modifier_client_annule(self):
+        client = self.creerClient()
+        with mock.patch("vue.vue_graphique.simpledialog.askstring", return_value=None):
+            self.vue.modifierClient()
+        self.assertEqual(client.nom, "Alice")
+
+    def test_supprimer_client(self):
+        self.creerClient()
+        with mock.patch("vue.vue_graphique.messagebox.askyesno", return_value=True):
+            self.vue.supprimerClient()
+        self.assertEqual(self.ctrl.clients, [])
+        self.assertEqual(self.vue.tableClients.get_children(), ())
+
+    def test_supprimer_client_refuse_si_garee(self):
+        self.creerClient()
+        with mock.patch("vue.vue_graphique.BorneDialogue", return_value=mock.Mock(resultat=("CB", None))):
+            self.vue.seGarer()
+        with mock.patch("vue.vue_graphique.messagebox.askyesno", return_value=True):
+            self.vue.supprimerClient()
+        self.assertEqual(len(self.ctrl.clients), 1)
+        self.assertIn("encore garée", self.texteJournal())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -124,7 +124,7 @@ Comme dans les parties précédentes, un cas normal (aucun passage, voiture inco
 | Membre | Travail |
 |---|---|
 | Japhet KOYAKOSSO ESSO | Méthodes de statistiques du modèle, éditions, contrôleur, menu, rapport |
-| Ayachi Mohamed Ramzi | Tests des statistiques et des éditions |
+| Ayachi Mohamed Ramzi | Tests des statistiques et des éditions (test_statistiques.py, test_edition.py), écrits à deux avec Japhet |
 | Les deux | Choix des noms des méthodes, persistance, mise en commun et exécution de tous les tests |
 
 ## 7. Suite

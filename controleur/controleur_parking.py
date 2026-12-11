@@ -50,6 +50,37 @@ class ControleurParking:
         self.clients.append(client)
         return client
 
+    def modifierClient(self, client, nom, adresse):
+        """
+        Change le nom et l'adresse du client (la voiture, elle, ne change pas :
+        son immatriculation sert de trace de passage).
+
+        :return: (réussi, message)
+        """
+        nom, adresse = nom.strip(), adresse.strip()
+        if not nom or not adresse:
+            return False, "Le nom et l'adresse ne peuvent pas être vides."
+        client.nom, client.adresse = nom, adresse
+        return True, f"Client {nom} modifié."
+
+    def supprimerClient(self, client):
+        """
+        Supprime le client de la liste. Ses anciens passages restent dans
+        l'historique du parking, pour les statistiques.
+
+        On refuse si sa voiture est encore prise en charge ou s'il a des
+        services en attente : on perdrait la trace de la voiture.
+
+        :return: (réussi, message)
+        """
+        if self.estDejaGare(client):
+            return False, f"Impossible : la voiture de {client.nom} est encore garée ({self.lieu(client)})."
+        if self.servicesEnAttente(client):
+            return False, f"Impossible : {client.nom} a encore des services en attente."
+        client.seDesabonner()  # termine le contrat en cours, s'il y en a un
+        self.clients.remove(client)
+        return True, f"Client {client.nom} supprimé."
+
     def getClient(self, indice):
         """:return: le client numéro indice (à partir de 1), ou None"""
         if 1 <= indice <= len(self.clients):
